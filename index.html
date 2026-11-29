@@ -297,9 +297,13 @@ select.sel{width:100%;font:inherit;font-size:15px;padding:10px 12px;border-radiu
   <section class="screen" id="s-fin" aria-label="Finished transcription">
     <div class="topbar">
       <button class="iconbtn" id="fin-back" aria-label="Back to review"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M15 5l-7 7 7 7"/></svg></button>
-      <div class="t"><b>Transcription ready</b></div>
+      <div class="t"><b id="fin-title">Transcription</b></div>
     </div>
     <div class="scroll"><div class="fin" id="fin"></div></div>
+    <div class="bottombar">
+      <button class="btn primary" id="again">Keep editing</button>
+      <button class="btn ghost" id="newdoc">Start a new document</button>
+    </div>
   </section>
 
   <div class="scrim" id="scrim"></div>
@@ -960,27 +964,18 @@ function openTrEdit(tid){
 function plain(){ return [...Array(nParas()).keys()].map(p=>tokens.filter(x=>x.para===p).map(finalText).join(" ")).join("\n\n"); }
 function plainTr(){ return trTokens().map(par=>par.map(x=>x.id?x.pre+trFor(x.id)+(state[x.id].done?"":"[?]")+x.suf:trWord(x)).join(" ")).join("\n\n"); }
 function finish(){
-  const c={kept:0,changed:0,typed:0,unsure:0}; order().forEach(id=>{ if(state[id].done) c[state[id].how]++; else c.unsure++; });
-  const ne=Object.keys(edits).length+Object.keys(trEdits).length, tt=needsTr(doc);
+  const tt=needsTr(doc);
+  $("#fin-title").textContent=doc.title;
+  // original-language transcription first; the English translation below it
   $("#fin").innerHTML=`
-    <div class="ok"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M5 12.5l4.5 4.5L19 7"/></svg></div>
-    <h2>Nice work</h2>
-    <p class="sub">${doc.poor?doc.poor.done:c.unsure?"Words marked [?] were never confirmed. Double-check them before you rely on this.":"You checked every word I was unsure about."}</p>
-    <div class="stats">
-      <div><b>${c.kept}</b><small>AI guesses you confirmed</small></div>
-      <div><b>${c.changed}</b><small>Times you picked another option</small></div>
-      <div><b>${c.typed+ne}</b><small>Words you typed or fixed</small></div>
-      <div><b>${c.unsure}</b><small>Not confirmed [?]</small></div>
-    </div>
     <div class="card"><div class="hd"><b>${LANGS[doc.lang].name} transcription</b><button data-copy="t">Copy</button></div><p lang="${doc.lang}">${esc(plain())}</p></div>
-    ${tt?`<div class="card"><div class="hd"><b>${LANGS[userLang].name} translation</b><button data-copy="tr">Copy</button></div><p lang="${userLang}">${esc(plainTr())}</p></div>`:""}
-    <button class="btn soft" id="again" style="margin-bottom:10px">Keep editing</button>
-    <button class="btn ghost" id="newdoc">Start a new document</button>`;
+    ${tt?`<div class="card"><div class="hd"><b>${LANGS[userLang].name} translation</b><button data-copy="tr">Copy</button></div><p lang="${userLang}">${esc(plainTr())}</p></div>`:""}`;
   $$("[data-copy]").forEach(b=>b.onclick=async()=>{
     try{ await navigator.clipboard.writeText(b.dataset.copy==="t"?plain():plainTr()); toast("Copied"); }catch(e){ toast("Couldn't copy. Select the text instead."); }
   });
   $("#again").onclick=()=>show("s-review"); $("#fin-back").onclick=()=>show("s-review");
   $("#newdoc").onclick=()=>show("s-home");
+  $("#s-fin .scroll").scrollTop=0;
   show("s-fin");
 }
 </script>
