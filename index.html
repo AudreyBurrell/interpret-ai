@@ -43,10 +43,11 @@ h1,h2,h3{font-family:var(--serif);margin:0}
 .phone{container-type:size}
 .capture{display:flex;flex-direction:column;gap:14px}
 /* each button is about a quarter of the screen tall */
-.capture button{background:var(--surface);border:1.5px dashed #cdbfa9;border-radius:22px;height:25vh;height:25cqh;min-height:150px;padding:20px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center}
+.capture button{background:var(--surface);border:1.5px dashed #cdbfa9;border-radius:22px;height:18vh;height:18cqh;min-height:118px;padding:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center}
+.capture button.prev{border-style:solid;border-color:var(--line);background:#fbf8f2}
 .capture button:hover{border-color:var(--accent);background:#fbf8f2}
-.capture .ic{width:68px;height:68px;border-radius:20px;background:var(--accent-soft);display:grid;place-items:center;flex:none}
-.capture button .icon{width:36px;height:36px;color:var(--accent)}
+.capture .ic{width:56px;height:56px;border-radius:16px;background:var(--accent-soft);display:grid;place-items:center;flex:none}
+.capture button .icon{width:30px;height:30px;color:var(--accent)}
 .capture b{display:block;font-size:19px}
 .capture small{display:block;color:var(--muted);font-size:14.5px;margin-top:3px}
 .sample{display:flex;gap:14px;align-items:center;width:100%;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:10px;margin-bottom:10px}
@@ -224,6 +225,7 @@ select.sel{width:100%;font:inherit;font-size:15px;padding:10px 12px;border-radiu
       <div class="capture">
         <button data-pick="camera"><span class="ic" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></span><span><b>Take a photo</b><small>Use your camera to capture a page</small></span></button>
         <button data-pick="upload"><span class="ic" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 16V4M7 9l5-5 5 5M4 16v4h16v-4"/></svg></span><span><b>Upload image</b><small>Choose a photo or scan from your device</small></span></button>
+        <button class="prev" id="prevbtn"><span class="ic" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 7v5l3 2"/></svg></span><span><b>Previous documents</b><small>View your past transcriptions and translations</small></span></button>
       </div>
       <input type="file" id="camin" accept="image/*" capture="environment" hidden>
       <input type="file" id="upin" accept="image/*" hidden>
@@ -634,11 +636,10 @@ function ctxFor(id,i){
 function openPicker(note){
   const card=([k,d])=>`<button class="sample" data-p="${k}"><img src="${d.img}" alt=""><div><b>${esc(d.title)}</b><small>${esc(d.meta)}</small>
       ${needsTr(d)?`<span class="pill tr">Will translate to ${LANGS[userLang].name}</span>`:""}<span class="pill">${esc(d.tag)}</span></div></button>`;
-  const all=Object.entries(DOCS), mine=all.filter(([,d])=>d.ai).reverse(), samples=all.filter(([,d])=>!d.ai);
-  openSheet("Choose a document",
+  const samples=Object.entries(DOCS).filter(([,d])=>!d.ai);
+  openSheet("Sample documents",
    `${note?`<div class="notimpl"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg><div>${note}</div></div>`:""}
-    ${mine.length?`<p class="sec-sub">Your recent photos</p>${mine.map(card).join("")}`:""}
-    <p class="sec-sub">Sample documents</p>${samples.map(card).join("")}`,"");
+    ${samples.map(card).join("")}`,"");
   $$("[data-p]").forEach(b=>b.onclick=()=>{closeSheet();start(b.dataset.p);});
 }
 
@@ -662,9 +663,10 @@ function loadDoc(d){
   doc=d; tokens=parse(doc); state={}; edits={}; trEdits={}; tab="orig";
   tokens.filter(t=>t.unc).forEach(t=>state[t.id]={text:doc.unc[t.id].alts[0].t,done:false,unsure:false,how:null});
 }
+let curKey=null;
 function start(k){
-  loadDoc(DOCS[k]);
-  if(doc.ai){ openReview(); return; } // a photo Claude already read: no need to pay again
+  curKey=k; loadDoc(DOCS[k]);
+  if(doc.ai){ restoreProgress(k); openReview(); finish(); return; } // a past photo: show its transcriptions, no need to pay again
   $("#scanimg").src=doc.img;
   $("#proc-title").textContent="Reading your document…";
   const steps=["Finding lines of text"];
@@ -910,7 +912,7 @@ function nextAfter(id){ const ord=order(), p=pending().filter(x=>x!==id), i=ord.
 function validate(){ $("#confirm").disabled = sel==="__own" && !$("#ownin").value.trim(); }
 /* "Unsure" keeps the AI's reading but flags it, so it's clear this word was never confirmed */
 function markUnsure(id){
-  const s=state[id]; s.unsure=true; s.done=false; s.how="unsure";
+  const s=state[id]; s.unsure=true; s.done=false; s.how="unsure"; setTimeout(()=>window.saveProgress&&saveProgress());
   renderBoxes(); renderTx(); updateProgress();
   toast(`Flagged “${s.text}” as unsure`);
   const nx=nextAfter(id);
@@ -920,7 +922,7 @@ const doneToast=()=>order().some(id=>state[id].unsure)?"All words checked. Flagg
 function confirmWord(id){
   const u=doc.unc[id], s=state[id];
   const val= sel==="__own" ? $("#ownin").value.trim() : sel;
-  s.text=val; s.done=true; s.unsure=false;
+  s.text=val; s.done=true; s.unsure=false; setTimeout(()=>window.saveProgress&&saveProgress());
   s.how = sel==="__own" ? "typed" : (val===u.alts[0].t ? "kept" : "changed");
   renderBoxes(); renderTx(); updateProgress();
   const nx=nextAfter(id);
@@ -942,7 +944,7 @@ function typeSheet(title,sub,box,region,cap,cur,orig,saveFn,meaning){
   $("#ecancel").onclick=closeSheet;
   // nothing changes unless the user taps Save; an empty field can't be saved, so the word keeps its old value
   const check=()=>{ $("#esave").disabled=!$("#editin").value.trim(); };
-  const save=()=>{ const v=$("#editin").value.trim(); if(!v) return; saveFn(v); closeSheet(); renderTx(); toast(v===orig?"Back to the original reading":`Saved “${v}”`); };
+  const save=()=>{ const v=$("#editin").value.trim(); if(!v) return; saveFn(v); window.saveProgress&&saveProgress(); closeSheet(); renderTx(); toast(v===orig?"Back to the original reading":`Saved “${v}”`); };
   $("#esave").onclick=save; $("#editin").oninput=check; $("#editin").onkeydown=e=>{if(e.key==="Enter")save();}; check();
 }
 function openEdit(t){
@@ -1121,7 +1123,7 @@ async function readPhoto(img,rot){
     step(3);
     $("#proc-title").textContent=d.poor?"Done. Treat this as a best guess.":`Done. ${Object.keys(d.unc).length} words need a second look.`;
     $("#proc-note").textContent="";
-    setTimeout(()=>{ loadDoc(d); openReview(); },700);
+    setTimeout(()=>{ curKey=key; loadDoc(d); openReview(); },700);
   }catch(err){
     console.error(err);
     showProcError(friendlyError(err.kind?err:{kind:"other",message:String(err&&err.message||err)}),"",false,err);
@@ -1197,14 +1199,33 @@ function buildDoc(out,ph){
 }
 
 /* ---------- Keep recent results so re-opening a photo doesn't cost anything ---------- */
-function saveRecent(key,d){
-  let list=[]; try{ list=JSON.parse(store.get("interpret.recent")||"[]"); }catch(e){}
-  list=[{key,d},...list].slice(0,4);
-  while(list.length && !store.set("interpret.recent",JSON.stringify(list))) list.pop(); // drop oldest if storage is full
+const readRecent=()=>{ try{ return JSON.parse(store.get("interpret.recent")||"[]"); }catch(e){ return []; } };
+function writeRecent(list){ while(list.length && !store.set("interpret.recent",JSON.stringify(list))) list.pop(); } // drop oldest if storage is full
+function saveRecent(key,d){ writeRecent([{key,d,at:Date.now()},...readRecent()].slice(0,10)); }
+/* remember the user's choices and edits on a past photo, so its transcription comes back the way they left it */
+function saveProgress(){
+  if(!curKey||!doc||!doc.ai) return;
+  const list=readRecent(), e=list.find(x=>x.key===curKey); if(!e) return;
+  e.progress={state,edits,trEdits}; writeRecent(list);
 }
+function restoreProgress(k){
+  const e=readRecent().find(x=>x.key===k); if(!e||!e.progress) return;
+  const pr=e.progress; Object.keys(state).forEach(id=>{ if(pr.state&&pr.state[id]) state[id]=pr.state[id]; });
+  edits=pr.edits||{}; trEdits=pr.trEdits||{};
+}
+function openPrevious(){
+  const list=readRecent().filter(x=>DOCS[x.key]);
+  const when=t=>t?new Date(t).toLocaleDateString(undefined,{month:"short",day:"numeric"}):"";
+  openSheet("Previous documents<small>Photos you've had transcribed on this device</small>",
+    list.length? list.map(({key,d,at})=>`<button class="sample" data-k="${key}"><img src="${d.img}" alt=""><div><b>${esc(d.title)}</b><small>${esc(d.meta)}${at?` · ${when(at)}`:""}</small>
+      ${needsTr(d)?`<span class="pill tr">${esc(LANGS[d.lang].name)} + English translation</span>`:""}</div></button>`).join("")
+    : `<p style="color:var(--muted);line-height:1.45;margin:6px 0 14px">No documents yet. When you take or upload a photo, its transcription and translation will be saved here.</p>`,"");
+  $$("[data-k]").forEach(b=>b.onclick=()=>{ closeSheet(); start(b.dataset.k); });
+}
+$("#prevbtn").onclick=openPrevious;
 (function loadRecent(){
   let list=[]; try{ list=JSON.parse(store.get("interpret.recent")||"[]"); }catch(e){}
-  list.reverse().forEach(({key,d})=>{ if(d&&d.lines){ if(!LANGS[d.lang]) LANGS[d.lang]={name:d.langName||d.lang,native:d.langName||d.lang}; DOCS[key]=d; } });
+  list.slice().reverse().forEach(({key,d})=>{ if(d&&d.lines){ if(!LANGS[d.lang]) LANGS[d.lang]={name:d.langName||d.lang,native:d.langName||d.lang}; DOCS[key]=d; } });
 })();
 </script>
 
