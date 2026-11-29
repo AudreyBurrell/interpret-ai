@@ -1158,24 +1158,32 @@ function buildDoc(out,ph){
   const lang=(out.language||"en").toLowerCase().slice(0,2);
   if(!LANGS[lang]) LANGS[lang]={name:out.language_name||lang,native:out.language_name||lang};
   const isEn=lang==="en";
-  // uncertainty comes on each word, so the reasoning and options always belong to that word
+  // words Claude wasn't sure of carry a tag (U1, U2…); the reasons and options for each tag come in the flagged list
   const norm=t=>String(t).toLowerCase().replace(/[^\p{L}\p{N}]/gu,"");
+  const T=t=>String(t||"").replace(/[{}\s]/g,"").toUpperCase();
+  const where={}; // tag -> [line, word]
+  out.lines.forEach((ln,li)=>(ln.words||[]).forEach((w,wi)=>{ if(w&&T(w.tag)&&!where[T(w.tag)]) where[T(w.tag)]=[li,wi]; }));
   const uncAt={}, unc={}, tagToId={}; let n=0;
-  out.lines.forEach((ln,li)=>(ln.words||[]).forEach((w,wi)=>{
-    if(!w||!w.flag||w.flag==="none") return;
-    const box=boxOf(w); if(!box) return;
+  (out.flagged||[]).forEach(f=>{
+    let pos=where[T(f.tag)];
+    // safety net: if the tag isn't on the word with this text, find the word by its text instead
+    if(!pos || norm(out.lines[pos[0]].words[pos[1]].text)!==norm(f.text)){
+      pos=null;
+      out.lines.some((ln,li)=>(ln.words||[]).some((w,wi)=>{ if(w&&norm(w.text)===norm(f.text)&&!uncAt[li+":"+wi]){ pos=[li,wi]; return true; } return false; }));
+    }
+    if(!pos||uncAt[pos[0]+":"+pos[1]]) return;
+    const w=out.lines[pos[0]].words[pos[1]], box=boxOf(w); if(!box) return;
     // the word as written is always the first option; drop repeats (e.g. "SmartBuilder." vs "SmartBuilder")
     const seen=new Set([norm(w.text)]);
-    const mine=(w.alternatives||[]).find(a=>a&&norm(a.text)===norm(w.text))||{};
+    const mine=(f.alternatives||[]).find(a=>a&&norm(a.text)===norm(w.text))||{};
     const alts=[{text:w.text,translation:mine.translation||"",note:mine.note||"none"}];
-    (w.alternatives||[]).forEach(a=>{ if(a&&a.text&&!seen.has(norm(a.text))){ seen.add(norm(a.text)); alts.push(a); } });
-    if(alts.length<2) return;            // nothing to choose between: treat as a normal word
+    (f.alternatives||[]).forEach(a=>{ if(a&&a.text&&!seen.has(norm(a.text))){ seen.add(norm(a.text)); alts.push(a); } });
     const id="u"+(n++);
-    unc[id]={box,why:esc(w.why||"This word is hard to read."),
-      alts:alts.slice(0,4).map((a,i)=>({t:a.text,p:i===0?(w.flag==="low"?0.5:0.7):0.2,tr:{en:a.translation||a.text},n:a.note&&a.note!=="none"&&NOTES[a.note]?a.note:undefined}))};
-    uncAt[li+":"+wi]=id;
-    if(w.tag) tagToId[String(w.tag).replace(/[{}\s]/g,"")]=id;
-  }));
+    unc[id]={box,why:esc(f.why||"This word is hard to read."),
+      alts:alts.slice(0,4).map((a,i)=>({t:a.text,p:i===0?(f.level==="low"?0.5:0.7):0.2,tr:{en:a.translation||a.text},n:a.note&&a.note!=="none"&&NOTES[a.note]?a.note:undefined}))};
+    uncAt[pos[0]+":"+pos[1]]=id;
+    tagToId[T(w.tag)||T(f.tag)]=id;
+  });
   const lines=[], gl={};
   out.lines.forEach((ln,li)=>{
     const words=ln.words.filter(w=>w&&String(w.text).trim());

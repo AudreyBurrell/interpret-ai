@@ -11,7 +11,7 @@ const hits = new Map();                 // ip -> [timestamps] (kept per server i
 /* ---------- What we ask Claude for ---------- */
 const NOTE_KEYS=["none","name","place","nonsense","same","old","opposite","trade"];
 const SCHEMA={type:"object",additionalProperties:false,
-  required:["readable","photo_quality","quality_note","title","description","language","language_name","lines","translation"],
+  required:["readable","photo_quality","quality_note","title","description","language","language_name","lines","flagged","translation"],
   properties:{
     readable:{type:"boolean",description:"false if no text can be read at all"},
     photo_quality:{type:"string",enum:["good","blurry","faded","dark","partial"]},
@@ -22,17 +22,20 @@ const SCHEMA={type:"object",additionalProperties:false,
     language_name:{type:"string",description:"English name of that language"},
     lines:{type:"array",description:"Every line of text, top to bottom, in reading order",items:{type:"object",additionalProperties:false,required:["paragraph_start","words"],
       properties:{paragraph_start:{type:"boolean"},
-        words:{type:"array",items:{type:"object",additionalProperties:false,required:["text","box","meaning","flag","tag","why","alternatives"],
+        words:{type:"array",items:{type:"object",additionalProperties:false,required:["text","box","meaning","tag"],
           properties:{text:{type:"string",description:"The word exactly as written, with attached punctuation"},
             box:{type:"array",items:{type:"number"},description:"[x1, y1, x2, y2] pixel coordinates of THIS word"},
             meaning:{type:"string",description:"Short English meaning if the document is not in English, else empty"},
-            flag:{type:"string",enum:["none","low","medium"],description:"none = confident; low = not sure; medium = fairly sure but worth checking"},
-            tag:{type:"string",description:"For a flagged word: a unique tag U1, U2, U3… in reading order. Empty if flag is none."},
-            why:{type:"string",description:"For a flagged word: why THIS word is hard to read. Empty if flag is none."},
-            alternatives:{type:"array",description:"For a flagged word: possible readings of THIS word, best first; the first is exactly text. [] if flag is none.",
-              items:{type:"object",additionalProperties:false,required:["text","translation","note"],
-                properties:{text:{type:"string"},translation:{type:"string",description:"English text that replaces this word's {tag} placeholder in the translation if this reading is right. Empty if the document is in English."},
-                  note:{type:"string",enum:NOTE_KEYS}}}}}}}}}},
+            tag:{type:"string",description:"If you are not completely sure of this word: a unique tag U1, U2, U3… in reading order. Otherwise empty."}}}}}}},
+    flagged:{type:"array",description:"One entry for every tagged word, written after the whole page is transcribed",items:{type:"object",additionalProperties:false,
+      required:["tag","text","level","why","alternatives"],
+      properties:{tag:{type:"string",description:"The tag you put on the word, e.g. U1"},
+        text:{type:"string",description:"That word's text, exactly as in lines"},
+        level:{type:"string",enum:["low","medium"],description:"low = not sure, medium = fairly sure but worth checking"},
+        why:{type:"string",description:"Why THIS word is hard to read, and why it matters if it does"},
+        alternatives:{type:"array",description:"Possible readings of this word, best first; the first is exactly its text",items:{type:"object",additionalProperties:false,required:["text","translation","note"],
+          properties:{text:{type:"string"},translation:{type:"string",description:"English text that replaces this word's {tag} in the translation if this reading is right. Empty if the document is in English."},
+            note:{type:"string",enum:NOTE_KEYS}}}}}}},
     translation:{type:"array",items:{type:"string"},description:"English translation, one string per paragraph. Empty if the document is in English."}
   }};
 function instructions(w,h){ return `You are the reading engine of Interpret, an app that helps people read old handwritten and printed documents (family letters, certificates, records), including ones in languages they don't speak. The user reads English.
@@ -45,24 +48,24 @@ Transcription
 - Mark paragraph_start true for the first line of each paragraph or separate block (such as a signature).
 - box: the word's bounding box as [x1, y1, x2, y2] in pixel coordinates of this ${w}×${h} image (top-left and bottom-right corners). Make boxes tight around the word's ink.
 
-Uncertain words (marked on the word itself)
-- Set flag on a word when you genuinely can't be sure of it: ambiguous letters, faded or blurry ink, names, places, numbers and dates, or where a different reading would change the meaning. Don't flag words you're confident about. Usually 3–12 per page. For every other word, flag is "none", tag and why are "", and alternatives is [].
-- flag: "low" if you're not sure, "medium" if fairly sure but worth checking.
-- why, alternatives and note always describe THAT SAME word. The first alternative must be exactly the word's text.
+Uncertain words
+- While transcribing, put a tag (U1, U2, U3… in reading order) on every word you are not completely sure of: ambiguous or joined-up letters, faded, blurry or smudged ink, names, places, numbers and dates, unusual or old spellings, or anywhere a different reading would change the meaning. Leave tag "" on words you are certain of.
+- People use this app to catch your mistakes, so missing a misread word is worse than flagging one that turns out right. Handwritten pages almost always have several words worth checking, usually 4–12 per page; printed text usually has fewer.
+- After the whole page is transcribed, add one entry to flagged for every tag, using the same tag and the word's exact text.
+- level: "low" if you're not sure, "medium" if fairly sure but worth checking.
 - why: say in plain words what makes this word hard to read, and why it matters if it does.
-- alternatives: 2–3 plausible readings of this word, best first.
+- alternatives: the word as you transcribed it first, then 1–2 other plausible readings of the same word.
 - note for each alternative: "name", "place", "nonsense" (doesn't make sense here), "same" (same meaning), "old" (older spelling), "opposite" (opposite meaning), "trade", or "none".
-- tag: give each flagged word a unique tag U1, U2, U3… in reading order.
 
 Translation (only if the document is not in English)
 - translation: a natural English translation, one string per paragraph, in the same order as the paragraphs.
-- Wherever a flagged word's meaning appears, write its tag in braces, e.g. {U1}, instead of the words. Use each tag exactly once.
-- For each alternative of a flagged word, translation is the English text that replaces its {tag} if that reading is correct, worded to fit the sentence.
+- Wherever a tagged word's meaning appears, write its tag in braces, e.g. {U1}, instead of the words. Use each tag exactly once.
+- For each alternative of a tagged word, translation is the English text that replaces its {tag} if that reading is correct, worded to fit the sentence.
 - For every word, meaning is a short English gloss of that word in context (for names: "a surname", etc.).
 If the document is in English: translation is [], and every meaning and alternative translation is "".
 
 Photo quality
-- photo_quality: "good", or the main problem. readable is false only if no text can be read at all; then lines is [].`; }
+- photo_quality: "good", or the main problem. readable is false only if no text can be read at all; then lines and flagged are [].`; }
 
 
 /* ---------- The request handler ---------- */
