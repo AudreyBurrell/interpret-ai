@@ -55,6 +55,22 @@ h1,h2,h3{font-family:var(--serif);margin:0}
 .sample small{color:var(--muted);font-size:13.5px;line-height:1.35;display:block}
 .pill{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--med-soft);color:var(--med);margin:6px 4px 0 0}
 .pill.tr{background:var(--accent-soft);color:var(--accent)}
+.aistatus{margin:14px 0 4px;font-size:14px;color:var(--muted);display:flex;align-items:center;gap:8px;justify-content:center;text-align:center}
+.aistatus .dot{width:9px;height:9px;border-radius:50%;background:var(--ok);flex:none}
+.aistatus button{border:0;background:var(--accent-soft);color:var(--accent);font-weight:700;border-radius:10px;padding:9px 14px;font-size:14.5px}
+.linkbtn{display:block;margin:6px auto 0;border:0;background:none;color:var(--accent);font-weight:600;font-size:15px;text-decoration:underline;text-underline-offset:3px;padding:8px}
+.keyrow{display:flex;gap:8px;margin:6px 0 4px}
+.keyrow input{flex:1;font:inherit;font-size:15px;padding:10px 12px;border-radius:10px;border:1.5px solid var(--line);background:#fff;min-width:0}
+.keyrow button{border:1.5px solid var(--line);background:#fff;border-radius:10px;padding:0 12px;font-weight:600;font-size:14px}
+.field-label{display:block;font-weight:600;font-size:14.5px;margin:12px 0 4px}
+.hint{font-size:13.5px;color:var(--muted);line-height:1.4;margin:4px 0 0}
+.keymsg{font-size:14px;margin:8px 0 0;min-height:1.2em}
+.keymsg.ok{color:var(--ok)} .keymsg.bad{color:var(--low)}
+select.sel{width:100%;font:inherit;font-size:15px;padding:10px 12px;border-radius:10px;border:1.5px solid var(--line);background:#fff}
+.sec-sub{font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:14px 0 8px}
+.proc-note{color:var(--muted);font-size:14.5px;text-align:center;margin:14px 0 0;line-height:1.4;max-width:300px}
+.proc-err{width:100%;max-width:320px;margin-top:16px;display:flex;flex-direction:column;gap:10px}
+.proc-err .msg{background:var(--low-soft);color:#7d2817;border-radius:12px;padding:12px 14px;font-size:15px;line-height:1.4}
 .notimpl{display:flex;gap:10px;background:#f5f1ea;border-radius:12px;padding:10px 12px;font-size:14.5px;line-height:1.4;margin-bottom:14px}
 .notimpl .icon{color:var(--muted);margin-top:1px}
 
@@ -199,13 +215,19 @@ h1,h2,h3{font-family:var(--serif);margin:0}
   <!-- HOME -->
   <section class="screen on" id="s-home" aria-label="Home">
     <div class="scroll"><div class="home">
-      <div class="brand"><div class="logo" aria-hidden="true">i</div><h1>Interpret</h1></div>
+      <div class="brand"><div class="logo" aria-hidden="true">i</div><h1>Interpret</h1>
+        <button class="iconbtn" id="settingsbtn" aria-label="Settings: Claude API key" style="margin-left:auto"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+      </div>
       <p class="tag">Snap a handwritten or printed page. I'll transcribe it, show you where I'm unsure, and you make the final call.</p>
       <p class="sec-label">Add a document</p>
       <div class="capture">
-        <button data-pick><span class="ic" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></span><span><b>Take a photo</b><small>Use your camera to capture a page</small></span></button>
-        <button data-pick><span class="ic" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 16V4M7 9l5-5 5 5M4 16v4h16v-4"/></svg></span><span><b>Upload image</b><small>Choose a photo or scan from your device</small></span></button>
+        <button data-pick="camera"><span class="ic" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></span><span><b>Take a photo</b><small>Use your camera to capture a page</small></span></button>
+        <button data-pick="upload"><span class="ic" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 16V4M7 9l5-5 5 5M4 16v4h16v-4"/></svg></span><span><b>Upload image</b><small>Choose a photo or scan from your device</small></span></button>
       </div>
+      <input type="file" id="camin" accept="image/*" capture="environment" hidden>
+      <input type="file" id="upin" accept="image/*" hidden>
+      <div class="aistatus" id="aistatus"></div>
+      <button class="linkbtn" id="samplesbtn">Try a sample document instead</button>
     </div></div>
   </section>
 
@@ -215,6 +237,8 @@ h1,h2,h3{font-family:var(--serif);margin:0}
       <div class="scanbox" aria-hidden="true"><img id="scanimg" alt=""><div class="scanline"></div></div>
       <h2 id="proc-title" aria-live="polite">Reading your document…</h2>
       <ul class="steps" id="steps"></ul>
+      <p class="proc-note" id="proc-note" aria-live="polite"></p>
+      <div class="proc-err" id="proc-err" hidden></div>
     </div>
   </section>
 
@@ -555,7 +579,8 @@ function trTokens(){
 const trWord=t=>trEdits[t.tid]??t.text;
 /* a translated word can't be pinned to one spot, so estimate its line by position and show that line and its neighbours */
 function trRegion(t,count){
-  const ls=[...new Set(tokens.filter(x=>x.para===t.p).map(x=>x.line))];
+  let ls=[...new Set(tokens.filter(x=>x.para===t.p).map(x=>x.line))];
+  if(!ls.length) ls=doc.lines.map((_,i)=>i); // translation paragraphs don't match the original's: use the whole page
   const k=Math.round(t.i/Math.max(1,count-1)*(ls.length-1));
   const pick=ls.slice(Math.max(0,k-1),k+2).map(l=>doc.lines[l].b);
   return [Math.min(...pick.map(b=>b[0])),Math.min(...pick.map(b=>b[2])),Math.max(...pick.map(b=>b[1])),Math.max(...pick.map(b=>b[3]))];
@@ -571,27 +596,33 @@ function trFor(id){
 /* builds a short snippet of the translated sentence around a word, with one option swapped in */
 function ctxFor(id,i){
   const para=tpl().split("\n").find(p=>p.includes(`{${id}}`));
+  const n0=doc.unc[id].alts[i].n;
+  if(!para) return `<b>${esc(trOf(id,i))}</b>${n0&&NOTES[n0]?` <i>(${NOTES[n0][userLang]})</i>`:""}`;
   const [before,after]=para.split(`{${id}}`);
   const fill=s=>s.replace(/\{(\w+)\}/g,(_,x)=>trFor(x));
   const b=fill(before).trim().split(/\s+/).filter(Boolean), a=fill(after).trim().split(/\s+/).filter(Boolean);
   const pre=b.slice(-5).join(" "), post=a.slice(0,5).join(" ");
   const n=doc.unc[id].alts[i].n;
-  return `${b.length>5?"…":""}${esc(pre)} <b>${esc(trOf(id,i))}</b> ${esc(post)}${a.length>5?"…":""}${n?` <i>(${NOTES[n][userLang]})</i>`:""}`;
+  return `${b.length>5?"…":""}${esc(pre)} <b>${esc(trOf(id,i))}</b> ${esc(post)}${a.length>5?"…":""}${n&&NOTES[n]?` <i>(${NOTES[n][userLang]})</i>`:""}`;
 }
 
 /* ---------- Home ---------- */
 /* Everyone reads in English for now (userLang = "en"). Spanish, German and French translations stay in the data for later. */
-$$("[data-pick]").forEach(b=>b.onclick=openPicker);
-function openPicker(){
-  openSheet("This feature isn't implemented yet",
-   `<div class="notimpl"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg><div>Select from the sample documents below:</div></div>
-    ${Object.entries(DOCS).map(([k,d])=>`<button class="sample" data-p="${k}"><img src="${d.img}" alt=""><div><b>${esc(d.title)}</b><small>${esc(d.meta)}</small>
-      ${needsTr(d)?`<span class="pill tr">Will translate to ${LANGS[userLang].name}</span>`:""}<span class="pill">${d.tag}</span></div></button>`).join("")}`,"");
+/* (the Take a photo / Upload image buttons are wired up in the Claude section below) */
+function openPicker(note){
+  const card=([k,d])=>`<button class="sample" data-p="${k}"><img src="${d.img}" alt=""><div><b>${esc(d.title)}</b><small>${esc(d.meta)}</small>
+      ${needsTr(d)?`<span class="pill tr">Will translate to ${LANGS[userLang].name}</span>`:""}<span class="pill">${esc(d.tag)}</span></div></button>`;
+  const all=Object.entries(DOCS), mine=all.filter(([,d])=>d.ai).reverse(), samples=all.filter(([,d])=>!d.ai);
+  openSheet("Choose a document",
+   `${note?`<div class="notimpl"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg><div>${note}</div></div>`:""}
+    ${mine.length?`<p class="sec-sub">Your recent photos</p>${mine.map(card).join("")}`:""}
+    <p class="sec-sub">Sample documents</p>${samples.map(card).join("")}`,"");
   $$("[data-p]").forEach(b=>b.onclick=()=>{closeSheet();start(b.dataset.p);});
 }
 
 /* ---------- Processing ---------- */
 function runSteps(steps,done){
+  $("#proc-note").textContent=""; $("#proc-err").hidden=true; $(".scanline").style.display="";
   const ul=$("#steps");
   ul.innerHTML=steps.map(s=>`<li><span class="dot"></span><span class="lb">${typeof s==="string"?s:s.label}</span></li>`).join("");
   show("s-proc");
@@ -605,9 +636,13 @@ function runSteps(steps,done){
   };
   tick();
 }
-function start(k){
-  doc=DOCS[k]; tokens=parse(doc); state={}; edits={}; trEdits={}; tab="orig";
+function loadDoc(d){
+  doc=d; tokens=parse(doc); state={}; edits={}; trEdits={}; tab="orig";
   tokens.filter(t=>t.unc).forEach(t=>state[t.id]={text:doc.unc[t.id].alts[0].t,done:false,unsure:false,how:null});
+}
+function start(k){
+  loadDoc(DOCS[k]);
+  if(doc.ai){ openReview(); return; } // a photo Claude already read: no need to pay again
   $("#scanimg").src=doc.img;
   $("#proc-title").textContent="Reading your document…";
   const steps=["Finding lines of text"];
@@ -634,7 +669,7 @@ function openReview(){
   renderBoxes(); renderTx(); updateProgress();
   show("s-review");
   // start the photo near the first uncertain word
-  setTimeout(()=>{ const f=doc.unc[order()[0]].box, d=$("#doc"); d.scrollTop=Math.max(0,f[1]/100*$("#docimg").offsetHeight-40); },60);
+  setTimeout(()=>{ if(!order().length) return; const f=doc.unc[order()[0]].box, d=$("#doc"); d.scrollTop=Math.max(0,f[1]/100*$("#docimg").offsetHeight-40); },60);
 }
 function renderBoxes(){
   $$("#imgwrap .bx").forEach(b=>b.remove());
@@ -675,7 +710,7 @@ function renderTx(){
 function updateProgress(){
   const n=order().length, p=pending().length, un=order().filter(id=>state[id].unsure).length, c=n-p-un;
   $("#rv-prog").textContent=`${c} of ${n} words confirmed`+(un?` · ${un} marked unsure`:"");
-  $("#rv-bar").style.width=((n-p)/n*100)+"%";
+  $("#rv-bar").style.width=(n?(n-p)/n*100:100)+"%";
   const bb=$("#rv-bottom");
   bb.innerHTML = (p?`<button class="btn primary" id="nextbtn">Review words</button>`:"")
     + `<button class="btn ${p?"ghost":"primary"}" id="finbtn">Finish transcription</button>`
@@ -892,7 +927,7 @@ function openEdit(t){
   typeSheet("Edit this word","I was fairly confident here, but you can still fix it",t.box,false,
     "Zoomed in from your photo · the box shows where the word is",
     edits[t.id]??t.text, t.text, v=>{ if(v!==t.text) edits[t.id]=v; else delete edits[t.id]; },
-    needsTr(doc)?gloss(t.text,doc.lang):null);
+    needsTr(doc)?((doc.gloss&&doc.gloss[t.id])||gloss(t.text,doc.lang)):null);
 }
 function openTrEdit(tid){
   const all=trTokens(), par=all.find(p=>p.some(x=>x.tid===tid)), t=par.find(x=>x.tid===tid);
@@ -931,5 +966,309 @@ function finish(){
   show("s-fin");
 }
 </script>
+<script>
+/* =====================================================================
+   Claude: read a real photo
+   The API key is pasted in Settings and kept only in this browser (localStorage).
+   The browser calls the Claude API directly, so it's never in the code or on GitHub.
+   ===================================================================== */
+const MODELS={
+  "claude-sonnet-5-5":"Claude Sonnet 5.5 (recommended)",
+  "claude-haiku-5-5":"Claude Haiku 5.5 (cheaper, good for testing)",
+  "claude-opus-5-5":"Claude Opus 5.5 (best reading, costs more)"
+};
+const store={
+  get(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } },
+  set(k,v){ try{ localStorage.setItem(k,v); return true; }catch(e){ return false; } },
+  del(k){ try{ localStorage.removeItem(k); }catch(e){} }
+};
+const apiKey=()=>store.get("interpret.key")||"";
+const model=()=>MODELS[store.get("interpret.model")]?store.get("interpret.model"):"claude-sonnet-5-5";
+
+/* ---------- Home: status + buttons ---------- */
+function renderAIStatus(){
+  const el=$("#aistatus");
+  if(apiKey()) el.innerHTML=`<span class="dot" aria-hidden="true"></span><span>Connected to Claude · ${esc(MODELS[model()].split(" (")[0])}</span>`;
+  else { el.innerHTML=`<button id="connectbtn">Connect Claude to read your own photos</button>`; $("#connectbtn").onclick=openSettings; }
+}
+$$("[data-pick]").forEach(b=>b.onclick=()=>{
+  if(!apiKey()){ openPicker(`To read your own photos, add your Claude API key in <b>Settings</b> (the gear at the top). Until then, try a sample:`); return; }
+  $(b.dataset.pick==="camera"?"#camin":"#upin").click();
+});
+["#camin","#upin"].forEach(sel=>$(sel).onchange=e=>{ const f=e.target.files[0]; e.target.value=""; if(f) readPhoto(f); });
+$("#samplesbtn").onclick=()=>openPicker();
+$("#settingsbtn").onclick=openSettings;
+
+/* ---------- Settings ---------- */
+function openSettings(){
+  const has=!!apiKey();
+  openSheet(`Settings<small>Connect Claude to read your own photos</small>`,
+   `<label class="field-label" for="keyin">Claude API key</label>
+    <div class="keyrow"><input id="keyin" type="password" autocomplete="off" spellcheck="false" placeholder="${has?"Key saved · paste a new one to replace it":"sk-ant-…"}"><button id="keyshow" type="button" aria-pressed="false">Show</button></div>
+    <p class="hint">Your key is stored only in this browser on this device. It's never added to the app's code or sent anywhere except to Claude. Each photo uses a few cents of your API credits.</p>
+    <label class="field-label" for="modelsel">Claude model</label>
+    <select class="sel" id="modelsel">${Object.entries(MODELS).map(([id,n])=>`<option value="${id}" ${id===model()?"selected":""}>${n}</option>`).join("")}</select>
+    <p class="keymsg" id="keymsg" role="status"></p>
+    ${has?`<button class="linkbtn" id="keydel" style="margin:4px 0 0;padding:6px 0">Remove my key from this browser</button>`:""}`,
+   `<button class="btn ghost" id="setcancel">Cancel</button><button class="btn primary" id="setsave">Save</button>`);
+  $("#keyshow").onclick=e=>{ const i=$("#keyin"), on=i.type==="password"; i.type=on?"text":"password"; e.target.textContent=on?"Hide":"Show"; e.target.setAttribute("aria-pressed",on); };
+  $("#setcancel").onclick=closeSheet;
+  if(has) $("#keydel").onclick=()=>{ store.del("interpret.key"); renderAIStatus(); closeSheet(); toast("Key removed from this browser"); };
+  $("#setsave").onclick=async()=>{
+    const k=$("#keyin").value.trim(), m=$("#modelsel").value, msg=$("#keymsg");
+    store.set("interpret.model",m);
+    if(!k){ if(has){ renderAIStatus(); closeSheet(); toast("Settings saved"); } else { msg.className="keymsg bad"; msg.textContent="Paste your API key first."; } return; }
+    msg.className="keymsg"; msg.textContent="Checking your key…"; $("#setsave").disabled=true;
+    try{
+      await callClaude(k,{model:"claude-haiku-5-5",max_tokens:5,messages:[{role:"user",content:"Reply with OK"}]}); // tiny test, costs a fraction of a cent
+      if(!store.set("interpret.key",k)){ msg.className="keymsg bad"; msg.textContent="This browser won't let the app save the key (private browsing?)."; $("#setsave").disabled=false; return; }
+      renderAIStatus(); closeSheet(); toast("Connected to Claude");
+    }catch(err){ msg.className="keymsg bad"; msg.textContent=friendlyError(err); $("#setsave").disabled=false; }
+  };
+}
+
+/* ---------- Talking to the Claude API ---------- */
+async function callClaude(key,body,onText){
+  let res;
+  try{
+    res=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",
+      headers:{"content-type":"application/json","x-api-key":key,"anthropic-version":"2026-10-21","anthropic-dangerous-direct-browser-access":"true"},
+      body:JSON.stringify(onText?{...body,stream:true}:body)});
+  }catch(e){ throw {kind:"network"}; }
+  if(!res.ok){ let j={}; try{ j=await res.json(); }catch(e){} throw {kind:"http",status:res.status,type:j.error&&j.error.type,message:(j.error&&j.error.message)||""}; }
+  if(!onText) return await res.json();
+  // streaming: collect the text as it arrives so we can show progress
+  const reader=res.body.getReader(), dec=new TextDecoder(); let buf="", text="", stop=null;
+  for(;;){
+    const {done,value}=await reader.read(); if(done) break;
+    buf+=dec.decode(value,{stream:true});
+    let i; while((i=buf.indexOf("\n\n"))>=0){
+      const chunk=buf.slice(0,i); buf=buf.slice(i+2);
+      const data=chunk.split("\n").filter(l=>l.startsWith("data:")).map(l=>l.slice(5).trim()).join("");
+      if(!data) continue; let ev; try{ ev=JSON.parse(data); }catch(e){ continue; }
+      if(ev.type==="content_block_delta"&&ev.delta&&ev.delta.type==="text_delta"){ text+=ev.delta.text; onText(text); }
+      else if(ev.type==="message_delta"&&ev.delta) stop=ev.delta.stop_reason||stop;
+      else if(ev.type==="error") throw {kind:"http",status:0,type:ev.error&&ev.error.type,message:(ev.error&&ev.error.message)||""};
+    }
+  }
+  return {text,stop};
+}
+function friendlyError(e){
+  if(e.kind==="network") return "Couldn't reach Claude. Check your internet connection. (The AI only works on the GitHub Pages version of this app.)";
+  const m=(e.message||"").toLowerCase();
+  if(e.status===401||e.type==="authentication_error") return "Claude didn't accept this API key. Check that you copied all of it, and that it hasn't expired.";
+  if(m.includes("credit")) return "Your API credits have run out. Add credits on the Billing page of the Claude Console.";
+  if(e.status===429||e.type==="rate_limit_error") return "Too many requests right now. Wait a minute and try again.";
+  if(e.status===529||e.type==="overloaded_error") return "Claude is busy right now. Try again in a moment.";
+  if(e.kind==="truncated") return "This page has too much text to read in one go. Try a photo of part of the page.";
+  if(e.kind==="refused") return "Claude couldn't read this image.";
+  if(e.kind==="parse") return "Claude's answer came back in an unexpected format. Try again.";
+  return "Something went wrong talking to Claude"+(e.message?`: ${e.message}`:".");
+}
+
+/* ---------- Preparing the photo ---------- */
+/* Shrink the photo to the largest size Claude reads without resizing it itself (2576px long edge, 4784 image tokens),
+   so the word positions Claude returns line up with the image we show. */
+function fitSize(w,h){
+  const ok=(w,h)=>Math.ceil(w/28)*28<=2576 && Math.ceil(h/28)*28<=2576 && Math.ceil(w/28)*Math.ceil(h/28)<=4784;
+  if(ok(w,h)) return [w,h];
+  let lo=0.01, hi=1;
+  for(let i=0;i<30;i++){ const m=(lo+hi)/2; ok(Math.floor(w*m),Math.floor(h*m))?lo=m:hi=m; }
+  return [Math.floor(w*lo),Math.floor(h*lo)];
+}
+async function preparePhoto(file){
+  let src;
+  try{ src=await createImageBitmap(file,{imageOrientation:"from-image"}); }
+  catch(e){ src=await new Promise((ok,bad)=>{ const im=new Image(); im.onload=()=>ok(im); im.onerror=bad; im.src=URL.createObjectURL(file); }); }
+  const [w,h]=fitSize(src.width,src.height);
+  const c=document.createElement("canvas"); c.width=w; c.height=h;
+  const g=c.getContext("2d"); g.fillStyle="#fff"; g.fillRect(0,0,w,h); g.drawImage(src,0,0,w,h);
+  const url=c.toDataURL("image/jpeg",0.9);
+  return {url,b64:url.split(",")[1],w,h};
+}
+
+/* ---------- What we ask Claude for ---------- */
+const NOTE_KEYS=["none","name","place","nonsense","same","old","opposite","trade"];
+const SCHEMA={type:"object",additionalProperties:false,
+  required:["readable","photo_quality","quality_note","title","description","language","language_name","lines","uncertain","translation"],
+  properties:{
+    readable:{type:"boolean",description:"false if no text can be read at all"},
+    photo_quality:{type:"string",enum:["good","blurry","faded","dark","partial"]},
+    quality_note:{type:"string",description:"One short sentence about photo quality problems, or empty"},
+    title:{type:"string",description:"Short descriptive title, e.g. 'Letter to Margaret'"},
+    description:{type:"string",description:"e.g. 'German · handwritten letter · about 1890'"},
+    language:{type:"string",description:"ISO 639-1 code of the document's main language"},
+    language_name:{type:"string",description:"English name of that language"},
+    lines:{type:"array",description:"Every line of text, top to bottom, in reading order",items:{type:"object",additionalProperties:false,required:["paragraph_start","words"],
+      properties:{paragraph_start:{type:"boolean"},
+        words:{type:"array",items:{type:"object",additionalProperties:false,required:["text","box","meaning"],
+          properties:{text:{type:"string",description:"The word exactly as written, with attached punctuation"},
+            box:{type:"array",items:{type:"number"},description:"[x1, y1, x2, y2] pixel coordinates of the word"},
+            meaning:{type:"string",description:"Short English meaning if the document is not in English, else empty"}}}}}}},
+    uncertain:{type:"array",description:"Words you are not sure about",items:{type:"object",additionalProperties:false,
+      required:["line","word","text","level","why","alternatives"],
+      properties:{line:{type:"integer",description:"0-based index into lines"},word:{type:"integer",description:"0-based index into that line's words"},
+        text:{type:"string",description:"Same text as that word"},
+        level:{type:"string",enum:["low","medium"],description:"low = not sure, medium = fairly sure"},
+        why:{type:"string",description:"One or two plain sentences on why it's hard to read and why it matters"},
+        alternatives:{type:"array",description:"Possible readings, best first. The first must equal text.",items:{type:"object",additionalProperties:false,
+          required:["text","translation","note"],
+          properties:{text:{type:"string"},translation:{type:"string",description:"How this reading appears in the English translation (replaces the {U#} placeholder). Empty if the document is in English."},
+            note:{type:"string",enum:NOTE_KEYS}}}}}}},
+    translation:{type:"array",items:{type:"string"},description:"English translation, one string per paragraph. Empty if the document is in English."}
+  }};
+function instructions(w,h){ return `You are the reading engine of Interpret, an app that helps people read old handwritten and printed documents (family letters, certificates, records), including ones in languages they don't speak. The user reads English.
+
+The image is ${w}×${h} pixels. Transcribe it and return JSON that matches the schema.
+
+Transcription
+- List every line of the document's text, top to bottom, in reading order. Include printed and handwritten text. Skip decorative flourishes and text inside illustrations.
+- Write each word exactly as it appears: keep old spellings, abbreviations and capitalization. Keep punctuation attached to its word. Keep a word split across lines as two parts (e.g. "Adjourn-" and "ments").
+- Mark paragraph_start true for the first line of each paragraph or separate block (such as a signature).
+- box: the word's bounding box as [x1, y1, x2, y2] in pixel coordinates of this ${w}×${h} image (top-left and bottom-right corners). Make boxes tight around the word's ink.
+
+Uncertain words
+- Flag a word when you genuinely can't be sure of it: ambiguous letters, faded or blurry ink, names, places, numbers and dates, or where a different reading would change the meaning. Don't flag words you're confident about. Usually 3–12 per page.
+- level: "low" if you're not sure, "medium" if fairly sure but worth checking.
+- why: say in plain words what makes it hard to read, and why it matters if it does.
+- alternatives: 2–3 plausible readings, best first; the first must be exactly the text you used.
+- note for each alternative: "name", "place", "nonsense" (doesn't make sense here), "same" (same meaning), "old" (older spelling), "opposite" (opposite meaning), "trade", or "none".
+
+Translation (only if the document is not in English)
+- translation: a natural English translation, one string per paragraph, in the same order as the paragraphs.
+- Wherever an uncertain word's meaning appears, write the placeholder {U0}, {U1}, … (its index in the uncertain list) instead of the words. Use each placeholder exactly once.
+- For each alternative, translation is the English text that replaces the placeholder if that reading is correct, worded to fit the sentence.
+- For every word, meaning is a short English gloss of that word in context (for names: "a surname", etc.).
+If the document is in English: translation is [], and every meaning and alternative translation is "".
+
+Photo quality
+- photo_quality: "good", or the main problem. readable is false only if no text can be read at all; then lines and uncertain are [].`; }
+
+/* ---------- Reading a photo ---------- */
+let lastPhoto=null;
+async function readPhoto(file){
+  lastPhoto=file;
+  $("#proc-title").textContent="Reading your photo…";
+  const steps=["Preparing your photo","Sending it to Claude","Reading the text and checking each word","Building your transcription"];
+  const ul=$("#steps");
+  ul.innerHTML=steps.map(s=>`<li><span class="dot"></span><span class="lb">${s}</span></li>`).join("");
+  $("#proc-note").textContent=""; $("#proc-err").hidden=true; $(".scanline").style.display="";
+  const lis=[...ul.children];
+  const step=i=>lis.forEach((li,k)=>{ li.className=k<i?"done":k===i?"doing":""; li.querySelector(".dot").textContent=k<i?"✓":""; });
+  show("s-proc"); step(0);
+  try{
+    const ph=await preparePhoto(file);
+    $("#scanimg").src=ph.url;
+    step(1);
+    const body={model:model(),max_tokens:20000,system:instructions(ph.w,ph.h),
+      messages:[{role:"user",content:[{type:"image",source:{type:"base64",media_type:"image/jpeg",data:ph.b64}},{type:"text",text:"Read this document."}]}],
+      output_config:{format:{type:"json_schema",schema:SCHEMA}}};
+    let first=true;
+    const {text,stop}=await callClaude(apiKey(),body,t=>{
+      if(first){ step(2); first=false; }
+      const n=(t.match(/"box"/g)||[]).length;
+      $("#proc-note").textContent=n?`Claude has read ${n} word${n===1?"":"s"} so far…`:"Claude is looking at your photo. This can take up to a minute.";
+    });
+    if(first) step(2);
+    if(stop==="max_tokens") throw {kind:"truncated"};
+    if(stop==="refusal") throw {kind:"refused"};
+    let out; try{ out=JSON.parse(text); }catch(e){ throw {kind:"parse"}; }
+    step(3);
+    if(!out.readable || !out.lines.length){ showProcError("Claude couldn't find any readable text in this photo.",out.quality_note,true); return; }
+    const d=buildDoc(out,ph);
+    const key="photo-"+Date.now();
+    DOCS[key]=d; saveRecent(key,d);
+    step(4);
+    $("#proc-title").textContent=d.poor?"Done. Treat this as a best guess.":`Done. ${Object.keys(d.unc).length} words need a second look.`;
+    $("#proc-note").textContent="";
+    setTimeout(()=>{ loadDoc(d); openReview(); },700);
+  }catch(err){
+    console.error(err);
+    showProcError(friendlyError(err.kind?err:{kind:"other",message:String(err&&err.message||err)}),"",false,err);
+  }
+}
+function showProcError(msg,detail,photoProblem,err){
+  $(".scanline").style.display="none";
+  $("#proc-title").textContent=photoProblem?"I couldn't read this photo":"That didn't work";
+  $("#proc-note").textContent="";
+  const box=$("#proc-err"); box.hidden=false;
+  const keyProblem=err&&(err.status===401||err.type==="authentication_error");
+  box.innerHTML=`<div class="msg" role="alert">${esc(msg)}${detail?`<br>${esc(detail)}`:""}</div>
+    ${keyProblem?`<button class="btn primary" id="errkey">Check my API key</button>`:photoProblem?"":`<button class="btn primary" id="errretry">Try again</button>`}
+    <button class="btn ${keyProblem||!photoProblem?"ghost":"primary"}" id="errnew">Choose a different photo</button>
+    <button class="btn ghost" id="errhome">Back to home</button>`;
+  if($("#errretry")) $("#errretry").onclick=()=>readPhoto(lastPhoto);
+  if($("#errkey")) $("#errkey").onclick=()=>{ show("s-home"); openSettings(); };
+  $("#errnew").onclick=()=>{ show("s-home"); $("#upin").click(); };
+  $("#errhome").onclick=()=>show("s-home");
+}
+
+/* ---------- Turning Claude's answer into the app's document format ---------- */
+function buildDoc(out,ph){
+  const pct=(v,max)=>Math.max(0,Math.min(100,v/max*100));
+  const clean=t=>String(t).replace(/\s+/g," ").replace(/\[/g,"(").replace(/\]/g,")").replace(/\|/g,"/").replace(/^~/,"-").replace(/¶/g,"")||"·";
+  const boxOf=w=>{ const b=(w.box||[]).map(Number); if(b.length<4||b.some(isNaN)) return null;
+    let [x1,y1,x2,y2]=b; if(x2<x1)[x1,x2]=[x2,x1]; if(y2<y1)[y1,y2]=[y2,y1];
+    return [pct(x1,ph.w),pct(y1,ph.h),pct(x2,ph.w),pct(y2,ph.h)]; };
+  const lang=(out.language||"en").toLowerCase().slice(0,2);
+  if(!LANGS[lang]) LANGS[lang]={name:out.language_name||lang,native:out.language_name||lang};
+  const isEn=lang==="en";
+  // match each uncertain entry to a word (by index, or by its text on that line)
+  const uncAt={}, unc={};
+  (out.uncertain||[]).forEach((u,k)=>{
+    const ln=out.lines[u.line]; if(!ln) return;
+    let wi=u.word; if(!ln.words[wi]||ln.words[wi].text!==u.text){ const f=ln.words.findIndex(w=>w.text===u.text); if(f>=0) wi=f; }
+    if(!ln.words[wi]||uncAt[u.line+":"+wi]) return;
+    const id="u"+k, w=ln.words[wi], box=boxOf(w); if(!box) return;
+    let alts=(u.alternatives||[]).filter(a=>a&&a.text);
+    if(!alts.length||alts[0].text!==w.text) alts=[{text:w.text,translation:(alts.find(a=>a.text===w.text)||{}).translation||"",note:"none"},...alts.filter(a=>a.text!==w.text)];
+    unc[id]={box,why:esc(u.why||"This word is hard to read."),
+      alts:alts.slice(0,4).map((a,i)=>({t:a.text,p:i===0?(u.level==="low"?0.5:0.7):0.2,tr:{en:a.translation||a.text},n:a.note&&a.note!=="none"&&NOTES[a.note]?a.note:undefined}))};
+    uncAt[u.line+":"+wi]=id;
+  });
+  const lines=[], gl={};
+  out.lines.forEach((ln,li)=>{
+    const words=ln.words.filter(w=>w&&String(w.text).trim());
+    if(!words.length) return;
+    const L=lines.length, parts=[], xs=[], bs=[];
+    words.forEach((w,wi)=>{
+      const origIdx=ln.words.indexOf(w), id=uncAt[li+":"+origIdx], b=boxOf(w);
+      if(b) bs.push(b);
+      if(id){ parts.push(`[${id}]`); }
+      else { parts.push(clean(w.text)); xs.push(b?[b[0],b[2]]:null); if(!isEn&&w.meaning) gl[`w${L}_${parts.length-1}`]=w.meaning; }
+    });
+    if(!bs.length) return;
+    const b=[Math.min(...bs.map(x=>x[0])),Math.max(...bs.map(x=>x[2])),Math.min(...bs.map(x=>x[1])),Math.max(...bs.map(x=>x[3]))];
+    const x=xs.map(v=>v||[b[0],b[1]]);
+    lines.push({p:(ln.paragraph_start||!lines.length)?1:undefined,b,t:parts.join(" "),x});
+  });
+  const q=out.photo_quality;
+  const poorText={blurry:["Photo is blurry · reading it anyway","Your photo is blurry, so this is my best guess"],
+    faded:["Ink is very faded · reading it anyway","The ink is very faded, so this is my best guess"],
+    dark:["Photo is dark · reading it anyway","Your photo is dark, so this is my best guess"],
+    partial:["Part of the page is cut off or hidden","Part of the page is missing, so this may be incomplete"]};
+  const d={ai:true,langName:LANGS[lang].name,title:out.title||"Your document",lang,img:ph.url,iw:ph.w,ih:ph.h,
+    meta:out.description||LANGS[lang].name,tag:"Your photo",readStep:"Reading the handwriting",lines,unc,gloss:gl};
+  if(!isEn && out.translation && out.translation.length) d.tpl={en:out.translation.map(p=>String(p).replace(/\n/g," ").replace(/\{U(\d+)\}/g,(m,n)=>unc["u"+n]?`{u${n}}`:"")).join("\n")};
+  else if(!isEn) d.lang="en"; // no translation came back: show it as-is rather than break
+  if(q&&q!=="good"&&poorText[q]) d.poor={step:poorText[q][0],title:poorText[q][1],
+    body:(out.quality_note?esc(out.quality_note)+" ":"")+"Many words may be wrong. If you can take a clearer photo, that will work better.",
+    done:"Made from a photo that was hard to read. Double-check it before you rely on it."};
+  return d;
+}
+
+/* ---------- Keep recent results so re-opening a photo doesn't cost anything ---------- */
+function saveRecent(key,d){
+  let list=[]; try{ list=JSON.parse(store.get("interpret.recent")||"[]"); }catch(e){}
+  list=[{key,d},...list].slice(0,4);
+  while(list.length && !store.set("interpret.recent",JSON.stringify(list))) list.pop(); // drop oldest if storage is full
+}
+(function loadRecent(){
+  let list=[]; try{ list=JSON.parse(store.get("interpret.recent")||"[]"); }catch(e){}
+  list.reverse().forEach(({key,d})=>{ if(d&&d.lines){ if(!LANGS[d.lang]) LANGS[d.lang]={name:d.langName||d.lang,native:d.langName||d.lang}; DOCS[key]=d; } });
+})();
+renderAIStatus();
+</script>
+
 </body>
 </html>
