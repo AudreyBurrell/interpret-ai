@@ -1005,7 +1005,7 @@ function friendlyError(e){
   const m=(e.message||"").toLowerCase();
   if(e.status===404||e.status===405) return "Reading your own photos only works on the Vercel version of this app. The sample documents work everywhere.";
   if(e.type==="config") return e.message;
-  if(e.status===401||e.type==="authentication_error") return "The app's Claude key isn't working (it may have expired). The app owner needs to update ANTHROPIC_API_KEY in Vercel.";
+  if(e.status===401||e.type==="authentication_error") return "The app's Claude key isn't working (it may have expired). The app owner needs to update interpretAIKey in Vercel.";
   if(m.includes("credit")) return "The app's Claude credits have run out. The app owner can add more in the Claude Console.";
   if(e.status===413||e.type==="image") return "That photo is too large or couldn't be used. Try another one.";
   if(e.status===429||e.type==="rate_limit_error") return "Too many requests right now. Wait a minute and try again.";

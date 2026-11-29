@@ -1,6 +1,6 @@
 /* Interpret AI: server function (runs on Vercel, not in the browser).
    The app sends a photo here; this function adds the Claude API key, which lives only in
-   Vercel's ANTHROPIC_API_KEY environment variable, asks Claude to read it, and streams the
+   Vercel's interpretAIKey environment variable, asks Claude to read it, and streams the
    answer back. Users never see or enter a key. */
 
 const MODEL = process.env.CLAUDE_MODEL || "claude-sonnet-5-5";
@@ -71,8 +71,9 @@ module.exports = async function handler(req, res) {
   const fail = (status, type, message) => res.status(status).json({ error: { type, message } });
   if (req.method !== "POST") return fail(405, "method", "Use POST.");
 
-  const key = process.env.ANTHROPIC_API_KEY;
-  if (!key) return fail(500, "config", "The app's Claude key isn't set up. Add ANTHROPIC_API_KEY in Vercel's Environment Variables, then redeploy.");
+  // the key is stored in Vercel's Environment Variables as interpretAIKey (ANTHROPIC_API_KEY also works)
+  const key = process.env.interpretAIKey || process.env.ANTHROPIC_API_KEY;
+  if (!key) return fail(500, "config", "The app's Claude key isn't set up. Add interpretAIKey in Vercel's Environment Variables, then redeploy.");
 
   // only accept requests from this app's own pages
   const origin = req.headers.origin;
