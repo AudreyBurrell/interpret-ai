@@ -40,13 +40,15 @@ h1,h2,h3{font-family:var(--serif);margin:0}
 .logo{width:40px;height:40px;border-radius:12px;background:var(--accent);display:grid;place-items:center;color:#fff;font-family:var(--serif);font-weight:700;font-size:22px}
 .home h1{font-size:28px}
 .tag{color:var(--muted);margin:4px 0 22px;line-height:1.4}
-.capture{display:flex;flex-direction:column;gap:12px}
-.capture button{background:var(--surface);border:1.5px dashed #cdbfa9;border-radius:18px;padding:22px 20px;display:flex;align-items:center;gap:16px;text-align:left}
+.phone{container-type:size}
+.capture{display:flex;flex-direction:column;gap:14px}
+/* each button is about a quarter of the screen tall */
+.capture button{background:var(--surface);border:1.5px dashed #cdbfa9;border-radius:22px;height:25vh;height:25cqh;min-height:150px;padding:20px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center}
 .capture button:hover{border-color:var(--accent);background:#fbf8f2}
-.capture .ic{width:52px;height:52px;border-radius:14px;background:var(--accent-soft);display:grid;place-items:center;flex:none}
-.capture button .icon{width:28px;height:28px;color:var(--accent)}
-.capture b{display:block;font-size:17px}
-.capture small{display:block;color:var(--muted);font-size:14px;margin-top:2px}
+.capture .ic{width:68px;height:68px;border-radius:20px;background:var(--accent-soft);display:grid;place-items:center;flex:none}
+.capture button .icon{width:36px;height:36px;color:var(--accent)}
+.capture b{display:block;font-size:19px}
+.capture small{display:block;color:var(--muted);font-size:14.5px;margin-top:3px}
 .sample{display:flex;gap:14px;align-items:center;width:100%;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:10px;margin-bottom:10px}
 .sample img{width:60px;height:76px;border-radius:8px;object-fit:cover;object-position:top;flex:none;background:var(--paper)}
 .sample b{display:block;font-size:16px;margin-bottom:2px}
