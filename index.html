@@ -1094,7 +1094,7 @@ let lastPhoto=null;
 async function readPhoto(img,rot){
   lastPhoto=[img,rot];
   $("#proc-title").textContent="Reading your photo…";
-  const steps=["Preparing your photo","Sending it to Claude","Reading the text and checking each word","Building your transcription"];
+  const steps=["Preparing your photo","Reading the text and checking each word","Building your transcription"];
   const ul=$("#steps");
   ul.innerHTML=steps.map(s=>`<li><span class="dot"></span><span class="lb">${s}</span></li>`).join("");
   $("#proc-note").textContent=""; $("#proc-err").hidden=true; $(".scanline").style.display="";
@@ -1105,22 +1105,20 @@ async function readPhoto(img,rot){
     const ph=await preparePhoto(img,rot);
     $("#scanimg").src=ph.url;
     step(1);
-    let first=true;
+    $("#proc-note").textContent="Claude is looking at your photo. This can take up to a minute.";
     const {text,stop}=await callReader({image:ph.b64,w:ph.w,h:ph.h},t=>{
-      if(first){ step(2); first=false; }
       const n=(t.match(/"box"/g)||[]).length;
       $("#proc-note").textContent=n?`Claude has read ${n} word${n===1?"":"s"} so far…`:"Claude is looking at your photo. This can take up to a minute.";
     });
-    if(first) step(2);
     if(stop==="max_tokens") throw {kind:"truncated"};
     if(stop==="refusal") throw {kind:"refused"};
     let out; try{ out=JSON.parse(text); }catch(e){ throw {kind:"parse"}; }
-    step(3);
+    step(2);
     if(!out.readable || !out.lines.length){ showProcError("Claude couldn't find any readable text in this photo.",out.quality_note,true); return; }
     const d=buildDoc(out,ph);
     const key="photo-"+Date.now();
     DOCS[key]=d; saveRecent(key,d);
-    step(4);
+    step(3);
     $("#proc-title").textContent=d.poor?"Done. Treat this as a best guess.":`Done. ${Object.keys(d.unc).length} words need a second look.`;
     $("#proc-note").textContent="";
     setTimeout(()=>{ loadDoc(d); openReview(); },700);
