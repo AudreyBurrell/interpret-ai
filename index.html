@@ -55,9 +55,6 @@ h1,h2,h3{font-family:var(--serif);margin:0}
 .sample small{color:var(--muted);font-size:13.5px;line-height:1.35;display:block}
 .pill{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--med-soft);color:var(--med);margin:6px 4px 0 0}
 .pill.tr{background:var(--accent-soft);color:var(--accent)}
-.aistatus{margin:14px 0 4px;font-size:14px;color:var(--muted);display:flex;align-items:center;gap:8px;justify-content:center;text-align:center}
-.aistatus .dot{width:9px;height:9px;border-radius:50%;background:var(--ok);flex:none}
-.aistatus button{border:0;background:var(--accent-soft);color:var(--accent);font-weight:700;border-radius:10px;padding:9px 14px;font-size:14.5px}
 .linkbtn{display:block;margin:6px auto 0;border:0;background:none;color:var(--accent);font-weight:600;font-size:15px;text-decoration:underline;text-underline-offset:3px;padding:8px}
 .keyrow{display:flex;gap:8px;margin:6px 0 4px}
 .keyrow input{flex:1;font:inherit;font-size:15px;padding:10px 12px;border-radius:10px;border:1.5px solid var(--line);background:#fff;min-width:0}
@@ -216,7 +213,6 @@ select.sel{width:100%;font:inherit;font-size:15px;padding:10px 12px;border-radiu
   <section class="screen on" id="s-home" aria-label="Home">
     <div class="scroll"><div class="home">
       <div class="brand"><div class="logo" aria-hidden="true">i</div><h1>Interpret</h1>
-        <button class="iconbtn" id="settingsbtn" aria-label="Settings: Claude API key" style="margin-left:auto"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
       </div>
       <p class="tag">Snap a handwritten or printed page. I'll transcribe it, show you where I'm unsure, and you make the final call.</p>
       <p class="sec-label">Add a document</p>
@@ -226,7 +222,6 @@ select.sel{width:100%;font:inherit;font-size:15px;padding:10px 12px;border-radiu
       </div>
       <input type="file" id="camin" accept="image/*" capture="environment" hidden>
       <input type="file" id="upin" accept="image/*" hidden>
-      <div class="aistatus" id="aistatus"></div>
       <button class="linkbtn" id="samplesbtn">Try a sample document instead</button>
     </div></div>
   </section>
@@ -969,74 +964,26 @@ function finish(){
 <script>
 /* =====================================================================
    Claude: read a real photo
-   The API key is pasted in Settings and kept only in this browser (localStorage).
-   The browser calls the Claude API directly, so it's never in the code or on GitHub.
+   The photo goes to this app's own server function (api/read.js on Vercel), which holds the
+   Claude API key and asks Claude to read it. Users never see or enter a key.
    ===================================================================== */
-const MODELS={
-  "claude-sonnet-5-5":"Claude Sonnet 5.5 (recommended)",
-  "claude-haiku-5-5":"Claude Haiku 5.5 (cheaper, good for testing)",
-  "claude-opus-5-5":"Claude Opus 5.5 (best reading, costs more)"
-};
 const store={
   get(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } },
   set(k,v){ try{ localStorage.setItem(k,v); return true; }catch(e){ return false; } },
   del(k){ try{ localStorage.removeItem(k); }catch(e){} }
 };
-const apiKey=()=>store.get("interpret.key")||"";
-const model=()=>MODELS[store.get("interpret.model")]?store.get("interpret.model"):"claude-sonnet-5-5";
 
-/* ---------- Home: status + buttons ---------- */
-function renderAIStatus(){
-  const el=$("#aistatus");
-  if(apiKey()) el.innerHTML=`<span class="dot" aria-hidden="true"></span><span>Connected to Claude · ${esc(MODELS[model()].split(" (")[0])}</span>`;
-  else { el.innerHTML=`<button id="connectbtn">Connect Claude to read your own photos</button>`; $("#connectbtn").onclick=openSettings; }
-}
-$$("[data-pick]").forEach(b=>b.onclick=()=>{
-  if(!apiKey()){ openPicker(`To read your own photos, add your Claude API key in <b>Settings</b> (the gear at the top). Until then, try a sample:`); return; }
-  $(b.dataset.pick==="camera"?"#camin":"#upin").click();
-});
+/* ---------- Home buttons ---------- */
+$$("[data-pick]").forEach(b=>b.onclick=()=>$(b.dataset.pick==="camera"?"#camin":"#upin").click());
 ["#camin","#upin"].forEach(sel=>$(sel).onchange=e=>{ const f=e.target.files[0]; e.target.value=""; if(f) readPhoto(f); });
 $("#samplesbtn").onclick=()=>openPicker();
-$("#settingsbtn").onclick=openSettings;
 
-/* ---------- Settings ---------- */
-function openSettings(){
-  const has=!!apiKey();
-  openSheet(`Settings<small>Connect Claude to read your own photos</small>`,
-   `<label class="field-label" for="keyin">Claude API key</label>
-    <div class="keyrow"><input id="keyin" type="password" autocomplete="off" spellcheck="false" placeholder="${has?"Key saved · paste a new one to replace it":"sk-ant-…"}"><button id="keyshow" type="button" aria-pressed="false">Show</button></div>
-    <p class="hint">Your key is stored only in this browser on this device. It's never added to the app's code or sent anywhere except to Claude. Each photo uses a few cents of your API credits.</p>
-    <label class="field-label" for="modelsel">Claude model</label>
-    <select class="sel" id="modelsel">${Object.entries(MODELS).map(([id,n])=>`<option value="${id}" ${id===model()?"selected":""}>${n}</option>`).join("")}</select>
-    <p class="keymsg" id="keymsg" role="status"></p>
-    ${has?`<button class="linkbtn" id="keydel" style="margin:4px 0 0;padding:6px 0">Remove my key from this browser</button>`:""}`,
-   `<button class="btn ghost" id="setcancel">Cancel</button><button class="btn primary" id="setsave">Save</button>`);
-  $("#keyshow").onclick=e=>{ const i=$("#keyin"), on=i.type==="password"; i.type=on?"text":"password"; e.target.textContent=on?"Hide":"Show"; e.target.setAttribute("aria-pressed",on); };
-  $("#setcancel").onclick=closeSheet;
-  if(has) $("#keydel").onclick=()=>{ store.del("interpret.key"); renderAIStatus(); closeSheet(); toast("Key removed from this browser"); };
-  $("#setsave").onclick=async()=>{
-    const k=$("#keyin").value.trim(), m=$("#modelsel").value, msg=$("#keymsg");
-    store.set("interpret.model",m);
-    if(!k){ if(has){ renderAIStatus(); closeSheet(); toast("Settings saved"); } else { msg.className="keymsg bad"; msg.textContent="Paste your API key first."; } return; }
-    msg.className="keymsg"; msg.textContent="Checking your key…"; $("#setsave").disabled=true;
-    try{
-      await callClaude(k,{model:"claude-haiku-5-5",max_tokens:5,messages:[{role:"user",content:"Reply with OK"}]}); // tiny test, costs a fraction of a cent
-      if(!store.set("interpret.key",k)){ msg.className="keymsg bad"; msg.textContent="This browser won't let the app save the key (private browsing?)."; $("#setsave").disabled=false; return; }
-      renderAIStatus(); closeSheet(); toast("Connected to Claude");
-    }catch(err){ msg.className="keymsg bad"; msg.textContent=friendlyError(err); $("#setsave").disabled=false; }
-  };
-}
-
-/* ---------- Talking to the Claude API ---------- */
-async function callClaude(key,body,onText){
+/* ---------- Talking to the server function ---------- */
+async function callReader(body,onText){
   let res;
-  try{
-    res=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",
-      headers:{"content-type":"application/json","x-api-key":key,"anthropic-version":"2026-10-21","anthropic-dangerous-direct-browser-access":"true"},
-      body:JSON.stringify(onText?{...body,stream:true}:body)});
-  }catch(e){ throw {kind:"network"}; }
+  try{ res=await fetch("api/read",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)}); }
+  catch(e){ throw {kind:"network"}; }
   if(!res.ok){ let j={}; try{ j=await res.json(); }catch(e){} throw {kind:"http",status:res.status,type:j.error&&j.error.type,message:(j.error&&j.error.message)||""}; }
-  if(!onText) return await res.json();
   // streaming: collect the text as it arrives so we can show progress
   const reader=res.body.getReader(), dec=new TextDecoder(); let buf="", text="", stop=null;
   for(;;){
@@ -1054,10 +1001,13 @@ async function callClaude(key,body,onText){
   return {text,stop};
 }
 function friendlyError(e){
-  if(e.kind==="network") return "Couldn't reach Claude. Check your internet connection. (The AI only works on the GitHub Pages version of this app.)";
+  if(e.kind==="network") return "Couldn't reach the server. Check your internet connection.";
   const m=(e.message||"").toLowerCase();
-  if(e.status===401||e.type==="authentication_error") return "Claude didn't accept this API key. Check that you copied all of it, and that it hasn't expired.";
-  if(m.includes("credit")) return "Your API credits have run out. Add credits on the Billing page of the Claude Console.";
+  if(e.status===404||e.status===405) return "Reading your own photos only works on the Vercel version of this app. The sample documents work everywhere.";
+  if(e.type==="config") return e.message;
+  if(e.status===401||e.type==="authentication_error") return "The app's Claude key isn't working (it may have expired). The app owner needs to update ANTHROPIC_API_KEY in Vercel.";
+  if(m.includes("credit")) return "The app's Claude credits have run out. The app owner can add more in the Claude Console.";
+  if(e.status===413||e.type==="image") return "That photo is too large or couldn't be used. Try another one.";
   if(e.status===429||e.type==="rate_limit_error") return "Too many requests right now. Wait a minute and try again.";
   if(e.status===529||e.type==="overloaded_error") return "Claude is busy right now. Try again in a moment.";
   if(e.kind==="truncated") return "This page has too much text to read in one go. Try a photo of part of the page.";
@@ -1083,66 +1033,10 @@ async function preparePhoto(file){
   const [w,h]=fitSize(src.width,src.height);
   const c=document.createElement("canvas"); c.width=w; c.height=h;
   const g=c.getContext("2d"); g.fillStyle="#fff"; g.fillRect(0,0,w,h); g.drawImage(src,0,0,w,h);
-  const url=c.toDataURL("image/jpeg",0.9);
+  let q=0.9, url=c.toDataURL("image/jpeg",q);
+  while(url.length>3900000 && q>0.5){ q-=0.1; url=c.toDataURL("image/jpeg",q); } // stay under the server's upload limit
   return {url,b64:url.split(",")[1],w,h};
 }
-
-/* ---------- What we ask Claude for ---------- */
-const NOTE_KEYS=["none","name","place","nonsense","same","old","opposite","trade"];
-const SCHEMA={type:"object",additionalProperties:false,
-  required:["readable","photo_quality","quality_note","title","description","language","language_name","lines","uncertain","translation"],
-  properties:{
-    readable:{type:"boolean",description:"false if no text can be read at all"},
-    photo_quality:{type:"string",enum:["good","blurry","faded","dark","partial"]},
-    quality_note:{type:"string",description:"One short sentence about photo quality problems, or empty"},
-    title:{type:"string",description:"Short descriptive title, e.g. 'Letter to Margaret'"},
-    description:{type:"string",description:"e.g. 'German · handwritten letter · about 1890'"},
-    language:{type:"string",description:"ISO 639-1 code of the document's main language"},
-    language_name:{type:"string",description:"English name of that language"},
-    lines:{type:"array",description:"Every line of text, top to bottom, in reading order",items:{type:"object",additionalProperties:false,required:["paragraph_start","words"],
-      properties:{paragraph_start:{type:"boolean"},
-        words:{type:"array",items:{type:"object",additionalProperties:false,required:["text","box","meaning"],
-          properties:{text:{type:"string",description:"The word exactly as written, with attached punctuation"},
-            box:{type:"array",items:{type:"number"},description:"[x1, y1, x2, y2] pixel coordinates of the word"},
-            meaning:{type:"string",description:"Short English meaning if the document is not in English, else empty"}}}}}}},
-    uncertain:{type:"array",description:"Words you are not sure about",items:{type:"object",additionalProperties:false,
-      required:["line","word","text","level","why","alternatives"],
-      properties:{line:{type:"integer",description:"0-based index into lines"},word:{type:"integer",description:"0-based index into that line's words"},
-        text:{type:"string",description:"Same text as that word"},
-        level:{type:"string",enum:["low","medium"],description:"low = not sure, medium = fairly sure"},
-        why:{type:"string",description:"One or two plain sentences on why it's hard to read and why it matters"},
-        alternatives:{type:"array",description:"Possible readings, best first. The first must equal text.",items:{type:"object",additionalProperties:false,
-          required:["text","translation","note"],
-          properties:{text:{type:"string"},translation:{type:"string",description:"How this reading appears in the English translation (replaces the {U#} placeholder). Empty if the document is in English."},
-            note:{type:"string",enum:NOTE_KEYS}}}}}}},
-    translation:{type:"array",items:{type:"string"},description:"English translation, one string per paragraph. Empty if the document is in English."}
-  }};
-function instructions(w,h){ return `You are the reading engine of Interpret, an app that helps people read old handwritten and printed documents (family letters, certificates, records), including ones in languages they don't speak. The user reads English.
-
-The image is ${w}×${h} pixels. Transcribe it and return JSON that matches the schema.
-
-Transcription
-- List every line of the document's text, top to bottom, in reading order. Include printed and handwritten text. Skip decorative flourishes and text inside illustrations.
-- Write each word exactly as it appears: keep old spellings, abbreviations and capitalization. Keep punctuation attached to its word. Keep a word split across lines as two parts (e.g. "Adjourn-" and "ments").
-- Mark paragraph_start true for the first line of each paragraph or separate block (such as a signature).
-- box: the word's bounding box as [x1, y1, x2, y2] in pixel coordinates of this ${w}×${h} image (top-left and bottom-right corners). Make boxes tight around the word's ink.
-
-Uncertain words
-- Flag a word when you genuinely can't be sure of it: ambiguous letters, faded or blurry ink, names, places, numbers and dates, or where a different reading would change the meaning. Don't flag words you're confident about. Usually 3–12 per page.
-- level: "low" if you're not sure, "medium" if fairly sure but worth checking.
-- why: say in plain words what makes it hard to read, and why it matters if it does.
-- alternatives: 2–3 plausible readings, best first; the first must be exactly the text you used.
-- note for each alternative: "name", "place", "nonsense" (doesn't make sense here), "same" (same meaning), "old" (older spelling), "opposite" (opposite meaning), "trade", or "none".
-
-Translation (only if the document is not in English)
-- translation: a natural English translation, one string per paragraph, in the same order as the paragraphs.
-- Wherever an uncertain word's meaning appears, write the placeholder {U0}, {U1}, … (its index in the uncertain list) instead of the words. Use each placeholder exactly once.
-- For each alternative, translation is the English text that replaces the placeholder if that reading is correct, worded to fit the sentence.
-- For every word, meaning is a short English gloss of that word in context (for names: "a surname", etc.).
-If the document is in English: translation is [], and every meaning and alternative translation is "".
-
-Photo quality
-- photo_quality: "good", or the main problem. readable is false only if no text can be read at all; then lines and uncertain are [].`; }
 
 /* ---------- Reading a photo ---------- */
 let lastPhoto=null;
@@ -1160,11 +1054,8 @@ async function readPhoto(file){
     const ph=await preparePhoto(file);
     $("#scanimg").src=ph.url;
     step(1);
-    const body={model:model(),max_tokens:20000,system:instructions(ph.w,ph.h),
-      messages:[{role:"user",content:[{type:"image",source:{type:"base64",media_type:"image/jpeg",data:ph.b64}},{type:"text",text:"Read this document."}]}],
-      output_config:{format:{type:"json_schema",schema:SCHEMA}}};
     let first=true;
-    const {text,stop}=await callClaude(apiKey(),body,t=>{
+    const {text,stop}=await callReader({image:ph.b64,w:ph.w,h:ph.h},t=>{
       if(first){ step(2); first=false; }
       const n=(t.match(/"box"/g)||[]).length;
       $("#proc-note").textContent=n?`Claude has read ${n} word${n===1?"":"s"} so far…`:"Claude is looking at your photo. This can take up to a minute.";
@@ -1192,13 +1083,12 @@ function showProcError(msg,detail,photoProblem,err){
   $("#proc-title").textContent=photoProblem?"I couldn't read this photo":"That didn't work";
   $("#proc-note").textContent="";
   const box=$("#proc-err"); box.hidden=false;
-  const keyProblem=err&&(err.status===401||err.type==="authentication_error");
+  const keyProblem=false;
   box.innerHTML=`<div class="msg" role="alert">${esc(msg)}${detail?`<br>${esc(detail)}`:""}</div>
-    ${keyProblem?`<button class="btn primary" id="errkey">Check my API key</button>`:photoProblem?"":`<button class="btn primary" id="errretry">Try again</button>`}
+    ${photoProblem?"":`<button class="btn primary" id="errretry">Try again</button>`}
     <button class="btn ${keyProblem||!photoProblem?"ghost":"primary"}" id="errnew">Choose a different photo</button>
     <button class="btn ghost" id="errhome">Back to home</button>`;
   if($("#errretry")) $("#errretry").onclick=()=>readPhoto(lastPhoto);
-  if($("#errkey")) $("#errkey").onclick=()=>{ show("s-home"); openSettings(); };
   $("#errnew").onclick=()=>{ show("s-home"); $("#upin").click(); };
   $("#errhome").onclick=()=>show("s-home");
 }
@@ -1267,7 +1157,6 @@ function saveRecent(key,d){
   let list=[]; try{ list=JSON.parse(store.get("interpret.recent")||"[]"); }catch(e){}
   list.reverse().forEach(({key,d})=>{ if(d&&d.lines){ if(!LANGS[d.lang]) LANGS[d.lang]={name:d.langName||d.lang,native:d.langName||d.lang}; DOCS[key]=d; } });
 })();
-renderAIStatus();
 </script>
 
 </body>
