@@ -65,6 +65,11 @@ h1,h2,h3{font-family:var(--serif);margin:0}
 .keymsg.ok{color:var(--ok)} .keymsg.bad{color:var(--low)}
 select.sel{width:100%;font:inherit;font-size:15px;padding:10px 12px;border-radius:10px;border:1.5px solid var(--line);background:#fff}
 .sec-sub{font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:14px 0 8px}
+.ph-hint{margin:0 20px 10px;color:var(--muted);font-size:15px;line-height:1.4;text-align:center}
+.ph-stage{flex:1;min-height:0;margin:0 16px;border-radius:14px;background:#2a2420;display:grid;place-items:center;overflow:hidden;padding:10px}
+.ph-stage canvas{max-width:100%;max-height:100%;display:block;border-radius:4px}
+.ph-rot{display:flex;gap:10px;padding:12px 16px 4px}
+.ph-rot .btn{padding:11px 8px;font-size:15px}
 .proc-note{color:var(--muted);font-size:14.5px;text-align:center;margin:14px 0 0;line-height:1.4;max-width:300px}
 .proc-err{width:100%;max-width:320px;margin-top:16px;display:flex;flex-direction:column;gap:10px}
 .proc-err .msg{background:var(--low-soft);color:#7d2817;border-radius:12px;padding:12px 14px;font-size:15px;line-height:1.4}
@@ -224,6 +229,24 @@ select.sel{width:100%;font:inherit;font-size:15px;padding:10px 12px;border-radiu
       <input type="file" id="upin" accept="image/*" hidden>
       <button class="linkbtn" id="samplesbtn">Try a sample document instead</button>
     </div></div>
+  </section>
+
+  <!-- CHECK PHOTO -->
+  <section class="screen" id="s-photo" aria-label="Check your photo">
+    <div class="topbar">
+      <button class="iconbtn" id="ph-back" aria-label="Back to home"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <div class="t"><b>Check your photo</b></div>
+    </div>
+    <p class="ph-hint">Turn the photo so the writing is upright and reads left to right.</p>
+    <div class="ph-stage" id="ph-stage"><canvas id="ph-canvas" role="img" aria-label="Your photo"></canvas></div>
+    <div class="ph-rot">
+      <button class="btn ghost" id="rotl"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>Rotate left</button>
+      <button class="btn ghost" id="rotr">Rotate right<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 4v5h-5"/></svg></button>
+    </div>
+    <div class="bottombar">
+      <button class="btn primary" id="ph-use">Use this photo</button>
+      <button class="btn ghost" id="ph-again"></button>
+    </div>
   </section>
 
   <!-- PROCESSING -->
@@ -975,7 +998,7 @@ const store={
 
 /* ---------- Home buttons ---------- */
 $$("[data-pick]").forEach(b=>b.onclick=()=>$(b.dataset.pick==="camera"?"#camin":"#upin").click());
-["#camin","#upin"].forEach(sel=>$(sel).onchange=e=>{ const f=e.target.files[0]; e.target.value=""; if(f) readPhoto(f); });
+["#camin","#upin"].forEach(sel=>$(sel).onchange=e=>{ const f=e.target.files[0]; e.target.value=""; if(f) checkPhoto(f,sel==="#camin"?"camera":"upload"); });
 $("#samplesbtn").onclick=()=>openPicker();
 
 /* ---------- Talking to the server function ---------- */
@@ -1012,6 +1035,7 @@ function friendlyError(e){
   if(e.status===529||e.type==="overloaded_error") return "Claude is busy right now. Try again in a moment.";
   if(e.kind==="truncated") return "This page has too much text to read in one go. Try a photo of part of the page.";
   if(e.kind==="refused") return "Claude couldn't read this image.";
+  if(e.kind==="badimage") return "That file couldn't be opened as a photo.";
   if(e.kind==="parse") return "Claude's answer came back in an unexpected format. Try again.";
   return "Something went wrong talking to Claude"+(e.message?`: ${e.message}`:".");
 }
@@ -1026,22 +1050,54 @@ function fitSize(w,h){
   for(let i=0;i<30;i++){ const m=(lo+hi)/2; ok(Math.floor(w*m),Math.floor(h*m))?lo=m:hi=m; }
   return [Math.floor(w*lo),Math.floor(h*lo)];
 }
-async function preparePhoto(file){
-  let src;
-  try{ src=await createImageBitmap(file,{imageOrientation:"from-image"}); }
-  catch(e){ src=await new Promise((ok,bad)=>{ const im=new Image(); im.onload=()=>ok(im); im.onerror=bad; im.src=URL.createObjectURL(file); }); }
-  const [w,h]=fitSize(src.width,src.height);
-  const c=document.createElement("canvas"); c.width=w; c.height=h;
-  const g=c.getContext("2d"); g.fillStyle="#fff"; g.fillRect(0,0,w,h); g.drawImage(src,0,0,w,h);
+/* Load the photo through an <img>, which applies the phone camera's orientation the same way the phone shows it */
+function loadImage(file){
+  return new Promise((ok,bad)=>{ const im=new Image(); im.onload=()=>ok(im); im.onerror=()=>bad({kind:"badimage"}); im.src=URL.createObjectURL(file); });
+}
+/* draw the image turned by rot (0, 90, 180 or 270 degrees clockwise) into a canvas of width x height */
+function drawRotated(src,rot,c,w,h){
+  const g=c.getContext("2d"); c.width=w; c.height=h;
+  g.fillStyle="#fff"; g.fillRect(0,0,w,h);
+  g.save(); g.translate(w/2,h/2); g.rotate(rot*Math.PI/180);
+  const side=rot%180===0; g.drawImage(src,-(side?w:h)/2,-(side?h:w)/2,side?w:h,side?h:w);
+  g.restore();
+}
+async function preparePhoto(src,rot){
+  const sw=src.naturalWidth||src.width, sh=src.naturalHeight||src.height;
+  const [rw,rh]=rot%180===0?[sw,sh]:[sh,sw];
+  const [w,h]=fitSize(rw,rh);
+  const c=document.createElement("canvas"); drawRotated(src,rot,c,w,h);
   let q=0.9, url=c.toDataURL("image/jpeg",q);
   while(url.length>3900000 && q>0.5){ q-=0.1; url=c.toDataURL("image/jpeg",q); } // stay under the server's upload limit
   return {url,b64:url.split(",")[1],w,h};
 }
 
+/* ---------- Check your photo (rotate before sending) ---------- */
+let shot={img:null,rot:0,from:"upload"};
+async function checkPhoto(file,from){
+  let img; try{ img=await loadImage(file); }catch(e){ toast("That file couldn't be opened as a photo."); return; }
+  shot={img,rot:0,from};
+  $("#ph-again").textContent=from==="camera"?"Retake photo":"Choose a different photo";
+  show("s-photo"); drawPreview();
+}
+function drawPreview(){
+  const {img,rot}=shot, c=$("#ph-canvas"), stage=$("#ph-stage");
+  const sw=img.naturalWidth, sh=img.naturalHeight, [rw,rh]=rot%180===0?[sw,sh]:[sh,sw];
+  const maxW=stage.clientWidth-20, maxH=stage.clientHeight-20, k=Math.min(maxW/rw,maxH/rh,1)*(window.devicePixelRatio||1);
+  drawRotated(img,rot,c,Math.round(rw*k),Math.round(rh*k));
+  c.style.width=Math.round(rw*k/(window.devicePixelRatio||1))+"px";
+}
+$("#rotl").onclick=()=>{ shot.rot=(shot.rot+270)%360; drawPreview(); };
+$("#rotr").onclick=()=>{ shot.rot=(shot.rot+90)%360; drawPreview(); };
+$("#ph-use").onclick=()=>readPhoto(shot.img,shot.rot);
+$("#ph-again").onclick=()=>$(shot.from==="camera"?"#camin":"#upin").click();
+$("#ph-back").onclick=()=>show("s-home");
+window.addEventListener("resize",()=>{ if($("#s-photo").classList.contains("on")) drawPreview(); });
+
 /* ---------- Reading a photo ---------- */
 let lastPhoto=null;
-async function readPhoto(file){
-  lastPhoto=file;
+async function readPhoto(img,rot){
+  lastPhoto=[img,rot];
   $("#proc-title").textContent="Reading your photo…";
   const steps=["Preparing your photo","Sending it to Claude","Reading the text and checking each word","Building your transcription"];
   const ul=$("#steps");
@@ -1051,7 +1107,7 @@ async function readPhoto(file){
   const step=i=>lis.forEach((li,k)=>{ li.className=k<i?"done":k===i?"doing":""; li.querySelector(".dot").textContent=k<i?"✓":""; });
   show("s-proc"); step(0);
   try{
-    const ph=await preparePhoto(file);
+    const ph=await preparePhoto(img,rot);
     $("#scanimg").src=ph.url;
     step(1);
     let first=true;
@@ -1088,7 +1144,7 @@ function showProcError(msg,detail,photoProblem,err){
     ${photoProblem?"":`<button class="btn primary" id="errretry">Try again</button>`}
     <button class="btn ${keyProblem||!photoProblem?"ghost":"primary"}" id="errnew">Choose a different photo</button>
     <button class="btn ghost" id="errhome">Back to home</button>`;
-  if($("#errretry")) $("#errretry").onclick=()=>readPhoto(lastPhoto);
+  if($("#errretry")) $("#errretry").onclick=()=>readPhoto(...lastPhoto);
   $("#errnew").onclick=()=>{ show("s-home"); $("#upin").click(); };
   $("#errhome").onclick=()=>show("s-home");
 }
