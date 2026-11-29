@@ -1158,19 +1158,24 @@ function buildDoc(out,ph){
   const lang=(out.language||"en").toLowerCase().slice(0,2);
   if(!LANGS[lang]) LANGS[lang]={name:out.language_name||lang,native:out.language_name||lang};
   const isEn=lang==="en";
-  // match each uncertain entry to a word (by index, or by its text on that line)
-  const uncAt={}, unc={};
-  (out.uncertain||[]).forEach((u,k)=>{
-    const ln=out.lines[u.line]; if(!ln) return;
-    let wi=u.word; if(!ln.words[wi]||ln.words[wi].text!==u.text){ const f=ln.words.findIndex(w=>w.text===u.text); if(f>=0) wi=f; }
-    if(!ln.words[wi]||uncAt[u.line+":"+wi]) return;
-    const id="u"+k, w=ln.words[wi], box=boxOf(w); if(!box) return;
-    let alts=(u.alternatives||[]).filter(a=>a&&a.text);
-    if(!alts.length||alts[0].text!==w.text) alts=[{text:w.text,translation:(alts.find(a=>a.text===w.text)||{}).translation||"",note:"none"},...alts.filter(a=>a.text!==w.text)];
-    unc[id]={box,why:esc(u.why||"This word is hard to read."),
-      alts:alts.slice(0,4).map((a,i)=>({t:a.text,p:i===0?(u.level==="low"?0.5:0.7):0.2,tr:{en:a.translation||a.text},n:a.note&&a.note!=="none"&&NOTES[a.note]?a.note:undefined}))};
-    uncAt[u.line+":"+wi]=id;
-  });
+  // uncertainty comes on each word, so the reasoning and options always belong to that word
+  const norm=t=>String(t).toLowerCase().replace(/[^\p{L}\p{N}]/gu,"");
+  const uncAt={}, unc={}, tagToId={}; let n=0;
+  out.lines.forEach((ln,li)=>(ln.words||[]).forEach((w,wi)=>{
+    if(!w||!w.flag||w.flag==="none") return;
+    const box=boxOf(w); if(!box) return;
+    // the word as written is always the first option; drop repeats (e.g. "SmartBuilder." vs "SmartBuilder")
+    const seen=new Set([norm(w.text)]);
+    const mine=(w.alternatives||[]).find(a=>a&&norm(a.text)===norm(w.text))||{};
+    const alts=[{text:w.text,translation:mine.translation||"",note:mine.note||"none"}];
+    (w.alternatives||[]).forEach(a=>{ if(a&&a.text&&!seen.has(norm(a.text))){ seen.add(norm(a.text)); alts.push(a); } });
+    if(alts.length<2) return;            // nothing to choose between: treat as a normal word
+    const id="u"+(n++);
+    unc[id]={box,why:esc(w.why||"This word is hard to read."),
+      alts:alts.slice(0,4).map((a,i)=>({t:a.text,p:i===0?(w.flag==="low"?0.5:0.7):0.2,tr:{en:a.translation||a.text},n:a.note&&a.note!=="none"&&NOTES[a.note]?a.note:undefined}))};
+    uncAt[li+":"+wi]=id;
+    if(w.tag) tagToId[String(w.tag).replace(/[{}\s]/g,"")]=id;
+  }));
   const lines=[], gl={};
   out.lines.forEach((ln,li)=>{
     const words=ln.words.filter(w=>w&&String(w.text).trim());
@@ -1194,7 +1199,11 @@ function buildDoc(out,ph){
     partial:["Part of the page is cut off or hidden","Part of the page is missing, so this may be incomplete"]};
   const d={ai:true,langName:LANGS[lang].name,title:out.title||"Your document",lang,img:ph.url,iw:ph.w,ih:ph.h,
     meta:out.description||LANGS[lang].name,tag:"Your photo",readStep:"Reading the handwriting",lines,unc,gloss:gl};
-  if(!isEn && out.translation && out.translation.length) d.tpl={en:out.translation.map(p=>String(p).replace(/\n/g," ").replace(/\{U(\d+)\}/g,(m,n)=>unc["u"+n]?`{u${n}}`:"")).join("\n")};
+  if(!isEn && out.translation && out.translation.length){
+    // turn {U1} tags into the app's word ids; a word whose tag is missing from the translation just isn't linked there
+    const used=new Set();
+    d.tpl={en:out.translation.map(p=>String(p).replace(/\n/g," ").replace(/\{\s*(U\d+)\s*\}/gi,(m,t)=>{ const id=tagToId[t.toUpperCase()]; if(!id||used.has(id)) return ""; used.add(id); return `{${id}}`; })).join("\n")};
+  }
   else if(!isEn) d.lang="en"; // no translation came back: show it as-is rather than break
   if(q&&q!=="good"&&poorText[q]) d.poor={step:poorText[q][0],title:poorText[q][1],
     body:(out.quality_note?esc(out.quality_note)+" ":"")+"Many words may be wrong. If you can take a clearer photo, that will work better.",
