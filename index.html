@@ -40,9 +40,13 @@ h1,h2,h3{font-family:var(--serif);margin:0}
 .logo{width:40px;height:40px;border-radius:12px;background:var(--accent);display:grid;place-items:center;color:#fff;font-family:var(--serif);font-weight:700;font-size:22px}
 .home h1{font-size:28px}
 .tag{color:var(--muted);margin:4px 0 22px;line-height:1.4}
-.capture{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.capture button{background:var(--surface);border:1.5px dashed #cdbfa9;border-radius:18px;padding:26px 10px;display:flex;flex-direction:column;align-items:center;gap:8px;font-weight:600}
-.capture button .icon{width:30px;height:30px;color:var(--accent)}
+.capture{display:flex;flex-direction:column;gap:12px}
+.capture button{background:var(--surface);border:1.5px dashed #cdbfa9;border-radius:18px;padding:22px 20px;display:flex;align-items:center;gap:16px;text-align:left}
+.capture button:hover{border-color:var(--accent);background:#fbf8f2}
+.capture .ic{width:52px;height:52px;border-radius:14px;background:var(--accent-soft);display:grid;place-items:center;flex:none}
+.capture button .icon{width:28px;height:28px;color:var(--accent)}
+.capture b{display:block;font-size:17px}
+.capture small{display:block;color:var(--muted);font-size:14px;margin-top:2px}
 .sample{display:flex;gap:14px;align-items:center;width:100%;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:10px;margin-bottom:10px}
 .sample img{width:60px;height:76px;border-radius:8px;object-fit:cover;object-position:top;flex:none;background:var(--paper)}
 .sample b{display:block;font-size:16px;margin-bottom:2px}
@@ -197,8 +201,8 @@ h1,h2,h3{font-family:var(--serif);margin:0}
       <p class="tag">Snap a handwritten or printed page. I'll transcribe it, show you where I'm unsure, and you make the final call.</p>
       <p class="sec-label">Add a document</p>
       <div class="capture">
-        <button data-pick><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Take a photo</button>
-        <button data-pick><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 16V4M7 9l5-5 5 5M4 16v4h16v-4"/></svg>Upload image</button>
+        <button data-pick><span class="ic" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></span><span><b>Take a photo</b><small>Use your camera to capture a page</small></span></button>
+        <button data-pick><span class="ic" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 16V4M7 9l5-5 5 5M4 16v4h16v-4"/></svg></span><span><b>Upload image</b><small>Choose a photo or scan from your device</small></span></button>
       </div>
     </div></div>
   </section>
