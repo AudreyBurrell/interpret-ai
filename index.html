@@ -1314,7 +1314,37 @@ function makeSnapper(gray,w,h){
       return [Math.max(0,r[0]),Math.max(0,r[1]),Math.min(w,r[2]),Math.min(h,r[3])];
     });
   }
-  return {snap, snapLine};
+  /* cautious version: only trims blank paper (and small stray bits at the edges) from Claude's box.
+     It never moves a box sideways or makes it bigger, so it can't make a box worse. */
+  function trim(b){
+    let [x0,y0,x1,y1]=b.map(Math.round); const bw=x1-x0, bh=y1-y0;
+    if(bw<6||bh<6) return b;
+    const cols=new Int32Array(bw), rows=new Int32Array(bh); let tot=0;
+    for(let y=y0;y<y1;y++) for(let x=x0;x<x1;x++){ const v=ink[y*w+x]; if(v){ cols[x-x0]++; rows[y-y0]++; tot++; } }
+    if(tot<6) return b;
+    // drop a small piece cut off by a clear gap at either side (a bit of the neighbouring word)
+    const gapMin=Math.max(3,Math.round(bh*0.35)), edge=bw*0.3;
+    let L=0, Rr=bw;
+    const runs=[]; let s0=-1,last=-1;
+    for(let i=0;i<bw;i++) if(cols[i]>0){ if(s0<0) s0=i; else if(i-last>gapMin){ runs.push([s0,last+1]); s0=i; } last=i; }
+    if(s0>=0) runs.push([s0,last+1]);
+    if(!runs.length) return b;
+    const mass=r=>{ let m=0; for(let i=r[0];i<r[1];i++) m+=cols[i]; return m; };
+    let a=0, z=runs.length-1;
+    while(a<z && runs[a][1]<=edge && mass(runs[a])<tot*0.2) a++;
+    while(z>a && runs[z][0]>=bw-edge && mass(runs[z])<tot*0.2) z--;
+    L=runs[a][0]; Rr=runs[z][1];
+    // trim blank rows above and below, within the kept columns
+    let T=0, B=bh;
+    const rowInk=y=>{ let c=0; for(let x=x0+L;x<x0+Rr;x++) c+=ink[(y0+y)*w+x]; return c; };
+    while(T<B-1 && rowInk(T)===0) T++;
+    while(B-1>T && rowInk(B-1)===0) B--;
+    const pad=Math.max(2,Math.round(bh*0.08));
+    const r=[Math.max(x0,x0+L-pad),Math.max(y0,y0+T-pad),Math.min(x1,x0+Rr+pad),Math.min(y1,y0+B+pad)];
+    if((r[2]-r[0])*(r[3]-r[1])<bw*bh*0.3 || (r[2]-r[0])<bw*0.45) return b; // trimmed away too much: keep Claude's box
+    return r;
+  }
+  return {snap, snapLine, trim};
 }
 
 /* ---------- Turning Claude's answer into the app's document format ---------- */
@@ -1349,7 +1379,7 @@ function buildDoc(out,ph){
       const b=rawBox(w), cy=(b[1]+b[3])/2, r=rows.find(r=>Math.abs(r.cy-cy)<mh*0.5);
       if(r){ r.ws.push(w); r.cy=(r.cy*(r.ws.length-1)+cy)/r.ws.length; } else rows.push({cy,ws:[w]}); });
     rows.forEach(r=>{ const line=r.ws.sort((a,b)=>rawBox(a)[0]-rawBox(b)[0]);
-      let fitted; try{ fitted=snapper.snapLine(line.map(rawBox)); }catch(e){ return; }
+      let fitted; try{ fitted=line.map(w=>snapper.trim(rawBox(w))); }catch(e){ return; }
       line.forEach((w,i)=>snapped.set(w,[pct(fitted[i][0],ph.w),pct(fitted[i][1],ph.h),pct(fitted[i][2],ph.w),pct(fitted[i][3],ph.h)])); }); };
   if(snapper){
     const inTable=new Set();
