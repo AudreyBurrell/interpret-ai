@@ -123,7 +123,7 @@ select.sel{width:100%;font:inherit;font-size:15px;padding:10px 12px;border-radiu
 .bx.flash{background:rgba(58,143,216,.25);box-shadow:0 0 0 3px var(--focus)!important;outline:none}
 .docbar{display:flex;gap:6px;align-items:center;margin-top:8px;font-size:13px;color:#4d4033}
 .docbar span{flex:1}
-.docbar #zoomin,.docbar #zoomout{width:30px;padding:5px 0;font-size:16px;line-height:1}
+.docbar .zb{width:30px;padding:5px 0;font-size:16px;line-height:1}
 .docbar button{border:0;background:rgba(255,255,255,.6);border-radius:8px;padding:5px 10px;font-weight:600;font-size:13px}
 .guide{margin:12px 14px 0;padding:12px 14px;border-radius:14px;background:#f7f3ec;border:1px solid var(--line)}
 .guide p{margin:0 0 10px;font-size:15px;line-height:1.45}
@@ -212,6 +212,7 @@ table.dtab{border-collapse:collapse;font-size:15px;line-height:1.55}
 
 /* finish */
 .fin{padding:12px 20px 24px}
+#fdocwrap{margin-top:2px}
 .fin .ok{width:64px;height:64px;border-radius:50%;background:var(--ok-soft);color:var(--ok);display:grid;place-items:center;margin:8px auto 12px}
 .fin h2{text-align:center;font-size:24px}
 .fin .sub{text-align:center;color:var(--muted);margin:6px 0 18px;line-height:1.4}
@@ -286,7 +287,7 @@ table.dtab{border-collapse:collapse;font-size:15px;line-height:1.55}
     <div class="scroll" id="rv-scroll">
       <div class="docwrap" id="docwrap">
         <div class="doc" id="doc"><div class="imgwrap" id="imgwrap"><img id="docimg" alt=""></div></div>
-        <div class="docbar"><span>Pinch to zoom · tap a box to check it</span><button id="zoomout" aria-label="Zoom out">−</button><button id="zoomin" aria-label="Zoom in">+</button><button id="docsize" aria-expanded="false">Expand</button></div>
+        <div class="docbar"><span>Pinch to zoom · tap a box to check it</span><button class="zb" id="zoomout" aria-label="Zoom out">−</button><button class="zb" id="zoomin" aria-label="Zoom in">+</button><button id="docsize" aria-expanded="false">Expand</button></div>
       </div>
       <div class="guide">
         <p>I've reviewed the document you provided. Here is the transcription along with highlighted words that need to be reviewed. Tap any word to check it.</p>
@@ -316,7 +317,13 @@ table.dtab{border-collapse:collapse;font-size:15px;line-height:1.55}
       <button class="iconbtn" id="fin-back" aria-label="Back to review"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M15 5l-7 7 7 7"/></svg></button>
       <div class="t"><b id="fin-title">Transcription</b></div>
     </div>
-    <div class="scroll"><div class="fin" id="fin"></div></div>
+    <div class="scroll">
+      <div class="docwrap" id="fdocwrap">
+        <div class="doc" id="fdoc"><div class="imgwrap" id="fimgwrap"><img id="fdocimg" alt=""></div></div>
+        <div class="docbar"><span>Your photo · pinch to zoom</span><button class="zb" id="fzoomout" aria-label="Zoom out">−</button><button class="zb" id="fzoomin" aria-label="Zoom in">+</button><button id="fdocsize" aria-expanded="false">Expand</button></div>
+      </div>
+      <div class="fin" id="fin"></div>
+    </div>
     <div class="bottombar">
       <button class="btn primary" id="again">Keep editing</button>
       <button class="btn ghost" id="newdoc">Start a new document</button>
@@ -789,28 +796,28 @@ function confirmFinish(p){
 }
 $$("#tabs button").forEach(b=>b.onclick=()=>{ tab=b.dataset.tab; $$("#tabs button").forEach(x=>x.setAttribute("aria-selected",x===b)); renderTx(); });
 $("#back").onclick=()=>show("s-home");
-$("#docsize").onclick=e=>{ const big=$("#docwrap").classList.toggle("big"); e.target.textContent=big?"Shrink":"Expand"; e.target.setAttribute("aria-expanded",big); };
 
-/* ---------- Photo: pinch / drag / trackpad zoom ---------- */
-let zoom=1;
+/* ---------- Photo: pinch / drag / trackpad zoom ----------
+   makeViewer wires up one photo viewer; the review screen and the finished transcription each have one. */
 const ZMIN=1, ZMAX=6;
-function setZoom(z,cx,cy){ // cx,cy = point in the viewer (px) that should stay under the fingers
-  const d=$("#doc"), w=$("#imgwrap");
-  z=Math.min(ZMAX,Math.max(ZMIN,z));
-  if(cx==null){ cx=d.clientWidth/2; cy=d.clientHeight/2; }
-  const px=(d.scrollLeft+cx)/w.offsetWidth, py=(d.scrollTop+cy)/w.offsetHeight;
-  zoom=z; w.style.width=(z*100)+"%";
-  d.scrollLeft=px*w.offsetWidth-cx; d.scrollTop=py*w.offsetHeight-cy;
-  $("#zoomout").disabled=z<=ZMIN; $("#zoomin").disabled=z>=ZMAX;
-}
-$("#zoomin").onclick=()=>setZoom(zoom*1.5);
-$("#zoomout").onclick=()=>setZoom(zoom/1.5);
-(()=>{
-  const d=$("#doc"), pts=new Map(); let start=null, moved=false;
+function makeViewer(d,w,zin,zout,sizeBtn,wrapEl){
+  const v={zoom:1};
+  v.set=(z,cx,cy)=>{ // cx,cy = point in the viewer (px) that should stay under the fingers
+    z=Math.min(ZMAX,Math.max(ZMIN,z));
+    if(cx==null){ cx=d.clientWidth/2; cy=d.clientHeight/2; }
+    const px=(d.scrollLeft+cx)/w.offsetWidth, py=(d.scrollTop+cy)/w.offsetHeight;
+    v.zoom=z; w.style.width=(z*100)+"%";
+    d.scrollLeft=px*w.offsetWidth-cx; d.scrollTop=py*w.offsetHeight-cy;
+    zout.disabled=z<=ZMIN; zin.disabled=z>=ZMAX;
+  };
+  zin.onclick=()=>v.set(v.zoom*1.5);
+  zout.onclick=()=>v.set(v.zoom/1.5);
+  sizeBtn.onclick=e=>{ const big=wrapEl.classList.toggle("big"); e.target.textContent=big?"Shrink":"Expand"; e.target.setAttribute("aria-expanded",big); };
+  const pts=new Map(); let start=null, moved=false;
   const rel=e=>{ const r=d.getBoundingClientRect(); return {x:e.clientX-r.left,y:e.clientY-r.top}; };
   d.addEventListener("pointerdown",e=>{
     pts.set(e.pointerId,rel(e)); moved=false;
-    if(pts.size===2){ const [a,b]=[...pts.values()]; start={dist:Math.hypot(a.x-b.x,a.y-b.y),zoom}; }
+    if(pts.size===2){ const [a,b]=[...pts.values()]; start={dist:Math.hypot(a.x-b.x,a.y-b.y),zoom:v.zoom}; }
     else start={x:e.clientX,y:e.clientY,sl:d.scrollLeft,st:d.scrollTop};
   });
   d.addEventListener("pointermove",e=>{
@@ -818,7 +825,7 @@ $("#zoomout").onclick=()=>setZoom(zoom/1.5);
     pts.set(e.pointerId,rel(e));
     if(pts.size===2 && start.dist){ // pinch
       const [a,b]=[...pts.values()], dist=Math.hypot(a.x-b.x,a.y-b.y);
-      setZoom(start.zoom*dist/start.dist,(a.x+b.x)/2,(a.y+b.y)/2); moved=true;
+      v.set(start.zoom*dist/start.dist,(a.x+b.x)/2,(a.y+b.y)/2); moved=true;
     } else if(pts.size===1 && start.x!=null && e.pointerType!=="mouse"){ // one-finger drag to move around
       const dx=e.clientX-start.x, dy=e.clientY-start.y;
       if(Math.abs(dx)+Math.abs(dy)>6) moved=true;
@@ -829,11 +836,15 @@ $("#zoomout").onclick=()=>setZoom(zoom/1.5);
   ["pointerup","pointercancel","pointerleave"].forEach(t=>d.addEventListener(t,end));
   d.addEventListener("click",e=>{ if(moved){ e.stopPropagation(); e.preventDefault(); moved=false; } },true); // a drag isn't a tap
   // trackpad pinch on a laptop (Chrome/Edge send ctrl+wheel; Safari sends gesture events)
-  d.addEventListener("wheel",e=>{ if(!e.ctrlKey) return; e.preventDefault(); const p=rel(e); setZoom(zoom*Math.exp(-e.deltaY*0.01),p.x,p.y); },{passive:false});
+  d.addEventListener("wheel",e=>{ if(!e.ctrlKey) return; e.preventDefault(); const p=rel(e); v.set(v.zoom*Math.exp(-e.deltaY*0.01),p.x,p.y); },{passive:false});
   let gz=1;
-  d.addEventListener("gesturestart",e=>{ e.preventDefault(); gz=zoom; });
-  d.addEventListener("gesturechange",e=>{ e.preventDefault(); const p=rel(e); setZoom(gz*e.scale,p.x,p.y); });
-})();
+  d.addEventListener("gesturestart",e=>{ e.preventDefault(); gz=v.zoom; });
+  d.addEventListener("gesturechange",e=>{ e.preventDefault(); const p=rel(e); v.set(gz*e.scale,p.x,p.y); });
+  return v;
+}
+const reviewViewer=makeViewer($("#doc"),$("#imgwrap"),$("#zoomin"),$("#zoomout"),$("#docsize"),$("#docwrap"));
+const finViewer=makeViewer($("#fdoc"),$("#fimgwrap"),$("#fzoomin"),$("#fzoomout"),$("#fdocsize"),$("#fdocwrap"));
+function setZoom(z,cx,cy){ reviewViewer.set(z,cx,cy); }
 
 /* link transcription <-> photo */
 function flash(id,box){
@@ -1017,6 +1028,8 @@ function finHTML(which){
 function finish(){
   const tt=needsTr(doc);
   $("#fin-title").textContent=doc.title;
+  $("#fdocimg").src=doc.img; $("#fdocimg").alt=`Photo of ${doc.title}`;
+  $("#fdocwrap").classList.remove("big"); $("#fdocsize").textContent="Expand"; $("#fdocsize").setAttribute("aria-expanded","false");
   // original-language transcription first; the English translation below it
   $("#fin").innerHTML=`
     <div class="card"><div class="hd"><b>${LANGS[doc.lang].name} transcription</b><button data-copy="t">Copy</button></div><div class="fintext">${finHTML("t")}</div></div>
@@ -1028,6 +1041,7 @@ function finish(){
   $("#newdoc").onclick=()=>show("s-home");
   $("#s-fin .scroll").scrollTop=0;
   show("s-fin");
+  finViewer.set(1); $("#fdoc").scrollTo(0,0);
 }
 </script>
 <script>
