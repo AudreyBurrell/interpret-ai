@@ -10,8 +10,14 @@ const hits = new Map();                 // ip -> [timestamps] (kept per server i
 
 /* ---------- What we ask Claude for ---------- */
 const NOTE_KEYS=["none","name","place","nonsense","same","old","opposite","trade"];
+const WORD={type:"object",additionalProperties:false,required:["text","box","meaning","tag"],
+  properties:{text:{type:"string",description:"The word exactly as written, with attached punctuation"},
+    box:{type:"array",items:{type:"number"},description:"[x1, y1, x2, y2] pixel coordinates of THIS word"},
+    meaning:{type:"string",description:"Short English meaning if the document is not in English, else empty"},
+    tag:{type:"string",description:"If you are not completely sure of this word: a unique tag U1, U2, U3… in reading order. Otherwise empty."}}};
 const SCHEMA={type:"object",additionalProperties:false,
-  required:["readable","photo_quality","quality_note","title","description","language","language_name","lines","flagged","translation"],
+
+  required:["readable","photo_quality","quality_note","title","description","language","language_name","blocks","flagged"],
   properties:{
     readable:{type:"boolean",description:"false if no text can be read at all"},
     photo_quality:{type:"string",enum:["good","blurry","faded","dark","partial"]},
@@ -20,33 +26,40 @@ const SCHEMA={type:"object",additionalProperties:false,
     description:{type:"string",description:"e.g. 'German · handwritten letter · about 1890'"},
     language:{type:"string",description:"ISO 639-1 code of the document's main language"},
     language_name:{type:"string",description:"English name of that language"},
-    lines:{type:"array",description:"Every line of text, top to bottom, in reading order",items:{type:"object",additionalProperties:false,required:["paragraph_start","words"],
-      properties:{paragraph_start:{type:"boolean"},
-        words:{type:"array",items:{type:"object",additionalProperties:false,required:["text","box","meaning","tag"],
-          properties:{text:{type:"string",description:"The word exactly as written, with attached punctuation"},
-            box:{type:"array",items:{type:"number"},description:"[x1, y1, x2, y2] pixel coordinates of THIS word"},
-            meaning:{type:"string",description:"Short English meaning if the document is not in English, else empty"},
-            tag:{type:"string",description:"If you are not completely sure of this word: a unique tag U1, U2, U3… in reading order. Otherwise empty."}}}}}}},
+    blocks:{type:"array",description:"The page's text split into blocks in reading order",items:{type:"object",additionalProperties:false,
+      required:["type","lines","translation","header_rows","rows"],
+      properties:{
+        type:{type:"string",enum:["heading","paragraph","list_item","table","other"]},
+        lines:{type:"array",description:"For non-table blocks: each visual line of the block, top to bottom. [] for tables.",items:{type:"object",additionalProperties:false,required:["words"],properties:{words:{type:"array",items:WORD}}}},
+        translation:{type:"string",description:"For non-table blocks in a non-English document: the English translation of this block, with {tags}. Otherwise empty."},
+        header_rows:{type:"integer",description:"For tables: how many rows at the top are column headers. 0 otherwise."},
+        rows:{type:"array",description:"For tables: every row, top to bottom. [] for other blocks.",items:{type:"object",additionalProperties:false,required:["cells"],
+          properties:{cells:{type:"array",description:"One cell per column, left to right",items:{type:"object",additionalProperties:false,required:["words","translation"],
+            properties:{words:{type:"array",items:WORD},
+              translation:{type:"string",description:"For a non-English document: English for this cell, with {tags}. Otherwise empty."}}}}}}}}}},
     flagged:{type:"array",description:"One entry for every tagged word, written after the whole page is transcribed",items:{type:"object",additionalProperties:false,
       required:["tag","text","level","why","alternatives"],
       properties:{tag:{type:"string",description:"The tag you put on the word, e.g. U1"},
-        text:{type:"string",description:"That word's text, exactly as in lines"},
+        text:{type:"string",description:"That word's text, exactly as transcribed"},
         level:{type:"string",enum:["low","medium"],description:"low = not sure, medium = fairly sure but worth checking"},
         why:{type:"string",description:"Why THIS word is hard to read, and why it matters if it does"},
         alternatives:{type:"array",description:"Possible readings of this word, best first; the first is exactly its text",items:{type:"object",additionalProperties:false,required:["text","translation","note"],
           properties:{text:{type:"string"},translation:{type:"string",description:"English text that replaces this word's {tag} in the translation if this reading is right. Empty if the document is in English."},
             note:{type:"string",enum:NOTE_KEYS}}}}}}},
-    translation:{type:"array",items:{type:"string"},description:"English translation, one string per paragraph. Empty if the document is in English."}
   }};
 function instructions(w,h){ return `You are the reading engine of Interpret, an app that helps people read old handwritten and printed documents (family letters, certificates, records), including ones in languages they don't speak. The user reads English.
 
 The image is ${w}×${h} pixels. Transcribe it and return JSON that matches the schema.
 
 Transcription
-- List every line of the document's text, top to bottom, in reading order. Include printed and handwritten text. Skip decorative flourishes and text inside illustrations.
+- Transcribe all of the document's text, printed and handwritten. Skip decorative flourishes and text inside illustrations.
 - Write each word exactly as it appears: keep old spellings, abbreviations and capitalization. Keep punctuation attached to its word. Keep a word split across lines as two parts (e.g. "Adjourn-" and "ments").
-- Mark paragraph_start true for the first line of each paragraph or separate block (such as a signature).
-- box: the word's bounding box as [x1, y1, x2, y2] in pixel coordinates of this ${w}×${h} image (top-left and bottom-right corners). Make boxes tight around the word's ink.
+- box: each word's bounding box as [x1, y1, x2, y2] in pixel coordinates of this ${w}×${h} image (top-left and bottom-right corners). Make boxes tight around the word's ink.
+
+Layout: keep the document's structure so people can read it the way it's laid out
+- Split the text into blocks in reading order. type is "heading" for titles and headings, "paragraph" for running text (a letter's paragraphs, a signature, a date line), "list_item" for each item of a list, "table" for anything laid out in rows and columns, and "other" for anything else.
+- Use "table" for census pages, registers, ledgers, account books, lists with columns and forms arranged in a grid. Put every column header in the first rows and set header_rows to how many there are. Give every row the same number of cells, one per column, left to right. Use an empty cell (words []) where a cell is blank. If a header spans several columns, put it in the first of them and leave the others empty. Transcribe every row, however long the table is.
+- For non-table blocks, lines lists each visual line of the block with its words, and header_rows is 0 and rows is []. For tables, lines is [].
 
 Uncertain words
 - While transcribing, put a tag (U1, U2, U3… in reading order) on every word you are not completely sure of: ambiguous or joined-up letters, faded, blurry or smudged ink, names, places, numbers and dates, unusual or old spellings, or anywhere a different reading would change the meaning. Leave tag "" on words you are certain of.
@@ -58,14 +71,14 @@ Uncertain words
 - note for each alternative: "name", "place", "nonsense" (doesn't make sense here), "same" (same meaning), "old" (older spelling), "opposite" (opposite meaning), "trade", or "none".
 
 Translation (only if the document is not in English)
-- translation: a natural English translation, one string per paragraph, in the same order as the paragraphs.
-- Wherever a tagged word's meaning appears, write its tag in braces, e.g. {U1}, instead of the words. Use each tag exactly once.
-- For each alternative of a tagged word, translation is the English text that replaces its {tag} if that reading is correct, worded to fit the sentence.
+- Each non-table block's translation is a natural English translation of that block. Each table cell's translation is the English for that cell; copy names, numbers and dates as they are.
+- Wherever a tagged word's meaning appears, write its tag in braces, e.g. {U1}, instead of the words. Use each tag exactly once in the whole document.
+- For each alternative of a tagged word, translation is the English text that replaces its {tag} if that reading is correct, worded to fit.
 - For every word, meaning is a short English gloss of that word in context (for names: "a surname", etc.).
-If the document is in English: translation is [], and every meaning and alternative translation is "".
+If the document is in English: every translation, meaning and alternative translation is "".
 
 Photo quality
-- photo_quality: "good", or the main problem. readable is false only if no text can be read at all; then lines and flagged are [].`; }
+- photo_quality: "good", or the main problem. readable is false only if no text can be read at all; then blocks and flagged are [].`; }
 
 
 /* ---------- The request handler ---------- */
@@ -97,7 +110,7 @@ module.exports = async function handler(req, res) {
       method: "POST",
       headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2026-10-21" },
       body: JSON.stringify({
-        model: MODEL, max_tokens: 20000, stream: true, system: instructions(w, h),
+        model: MODEL, max_tokens: 32000, stream: true, system: instructions(w, h),
         messages: [{ role: "user", content: [
           { type: "image", source: { type: "base64", media_type: "image/jpeg", data: image } },
           { type: "text", text: "Read this document." } ] }],

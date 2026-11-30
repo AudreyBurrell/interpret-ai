@@ -150,6 +150,17 @@ select.sel{width:100%;font:inherit;font-size:15px;padding:10px 12px;border-radiu
 .w.unsure::before{content:"⚑";font-size:12px;margin-right:2px;color:#6a58a8}
 .w.edited{text-decoration:underline solid #8a7d70;text-underline-offset:5px}
 .w.active{box-shadow:0 0 0 2px var(--focus)}
+.tblwrap{overflow-x:auto;margin:4px -4px 14px;padding:0 4px 4px;-webkit-overflow-scrolling:touch}
+table.dtab{border-collapse:collapse;font-size:15px;line-height:1.55}
+.dtab th,.dtab td{border:1px solid #d9cfbf;padding:4px 8px;vertical-align:top;text-align:left;min-width:44px;max-width:220px}
+.dtab th{background:#f3eee5;font-weight:700;font-size:14px}
+.dtab tr:nth-child(even) td{background:#fbf8f2}
+.dtab .w{line-height:1.55}
+.blk-h{font-family:var(--serif);font-weight:700;font-size:1.08em}
+.blk-li{padding-left:1.1em;text-indent:-1.1em}
+.blk-li::before{content:"•";display:inline-block;width:1.1em;text-indent:0}
+.fintext p{margin:0 0 10px;line-height:1.55;font-size:15.5px;white-space:pre-wrap}
+.fintext .tblwrap{margin-bottom:10px}
 .poornote{display:flex;gap:10px;background:var(--med-soft);border:1.5px solid #ecd28c;border-radius:14px;padding:12px 14px;font-size:14.5px;line-height:1.4;margin-bottom:12px}
 .poornote .icon{color:var(--med);margin-top:2px}
 .poornote b{display:block;color:#6a4900;margin-bottom:2px}
@@ -600,14 +611,15 @@ const nParas=()=>Math.max(...tokens.map(t=>t.para))+1;
 /* translation split into words; {id} marks an uncertain word */
 function trTokens(){
   return tpl().split("\n").map((par,p)=>par.split(" ").map((w,i)=>{
+    if(w==="") return null;
     const m=w.match(/^([^{]*)\{(\w+)\}(.*)$/);
     return m?{p,id:m[2],pre:m[1],suf:m[3]}:{p,tid:`t${p}_${i}`,text:w,i};
-  }));
+  }).filter(Boolean));
 }
 const trWord=t=>trEdits[t.tid]??t.text;
 /* a translated word can't be pinned to one spot, so estimate its line by position and show that line and its neighbours */
 function trRegion(t,count){
-  let ls=[...new Set(tokens.filter(x=>x.para===t.p).map(x=>x.line))];
+  let ls=doc.unitLines&&doc.unitLines[t.p]?doc.unitLines[t.p].slice():[...new Set(tokens.filter(x=>x.para===t.p).map(x=>x.line))];
   if(!ls.length) ls=doc.lines.map((_,i)=>i); // translation paragraphs don't match the original's: use the whole page
   const k=Math.round(t.i/Math.max(1,count-1)*(ls.length-1));
   const pick=ls.slice(Math.max(0,k-1),k+2).map(l=>doc.lines[l].b);
@@ -714,22 +726,42 @@ function renderBoxes(){
 const status=id=>{ const s=state[id]; return s.done?"done":s.unsure?"unsure":level(id); };
 function cls(id){ return "w unc "+status(id); }
 function aria(id){ const s=state[id]; return `${s.text}. ${{done:"Confirmed",unsure:"Marked unsure",low:"Not sure",med:"Fairly sure"}[status(id)]}. Tap to review.`; }
+/* the page's structure (headings, paragraphs, list items, tables), filled in by blockFn / cellFn */
+function layoutHTML(blockFn,cellFn,lang){
+  return doc.blocks.map(b=>{
+    if(b.type==="table") return `<div class="tblwrap" tabindex="0" role="region" aria-label="Table"><table class="dtab" lang="${lang}">`+
+      b.grid.map((row,r)=>`<tr>${row.map(c=>r<b.head?`<th scope="col">${cellFn(c)}</th>`:`<td>${cellFn(c)}</td>`).join("")}</tr>`).join("")+`</table></div>`;
+    const cl=b.type==="heading"?"blk-h":b.type==="list_item"?"blk-li":"";
+    return `<p class="${cl}" lang="${lang}">${blockFn(b)}</p>`;
+  }).join("");
+}
+/* plain text for copying: tables become tab-separated rows, which paste into Sheets/Excel as columns */
+function layoutText(blockFn,cellFn){
+  return doc.blocks.map(b=>{
+    if(b.type==="table") return b.grid.map(row=>row.map(c=>cellFn(c).replace(/[\t\n]/g," ")).join("\t")).join("\n");
+    return (b.type==="list_item"?"• ":"")+blockFn(b);
+  }).join("\n\n");
+}
 function renderTx(){
   const tx=$("#tx"), t=tpl(); let html="";
   if(doc.poor) html+=`<div class="poornote" role="note"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17v.5"/></svg><div><b>${doc.poor.title}</b>${doc.poor.body}</div></div>`;
   if(t && tab==="tr"){
     $("#trnote-t").textContent=`Highlighted words come from spots you haven't reviewed yet. Tap one to compare the ${LANGS[doc.lang].name} options and their meanings.`;
     $("#trnote-t").textContent+=" You can tap any other word to fix it.";
-    html+=trTokens().map(par=>`<p lang="${userLang}">`+par.map(x=> x.id
+    const units=trTokens();
+    const unitHTML=u=>u==null||!units[u]?"":units[u].map(x=> x.id
       ? `${esc(x.pre)}<button class="${cls(x.id)}" data-id="${x.id}" aria-label="${esc(aria(x.id))}">${esc(trFor(x.id))}</button>${esc(x.suf)}`
-      : `<button class="w ${trEdits[x.tid]!=null?'edited':''}" tabindex="-1" data-tid="${x.tid}">${esc(trWord(x))}</button>`).join(" ")+`</p>`).join("");
+      : `<button class="w ${trEdits[x.tid]!=null?'edited':''}" tabindex="-1" data-tid="${x.tid}">${esc(trWord(x))}</button>`).join(" ");
+    html+= doc.blocks ? layoutHTML(b=>unitHTML(b.u), c=>unitHTML(c.u), userLang)
+      : units.map((_,i)=>`<p lang="${userLang}">${unitHTML(i)}</p>`).join("");
   } else {
     if(t) $("#trnote-t").textContent=`This document is in ${LANGS[doc.lang].name}. When you check a word, you'll see each option with its ${LANGS[userLang].name} meaning.`;
-    for(let p=0;p<nParas();p++){
-      html+=`<p lang="${doc.lang}">`+tokens.filter(x=>x.para===p).map(x=> x.unc
+    const tokHTML=x=> x.unc
         ? `${esc(x.pre)}<button class="${cls(x.id)}" data-id="${x.id}" aria-label="${esc(aria(x.id))}">${esc(state[x.id].text)}</button>${esc(x.suf)}`
-        : `<button class="w ${edits[x.id]!=null?'edited':''}" tabindex="-1" data-id="${x.id}">${esc(wordText(x))}</button>`).join(" ")+`</p>`;
-    }
+        : `<button class="w ${edits[x.id]!=null?'edited':''}" tabindex="-1" data-id="${x.id}">${esc(wordText(x))}</button>`;
+    const linesHTML=ls=>tokens.filter(x=>ls.includes(x.line)).map(tokHTML).join(" ");
+    if(doc.blocks) html+=layoutHTML(b=>linesHTML(b.lines), c=>c.line==null?"":linesHTML([c.line]), doc.lang);
+    else for(let p=0;p<nParas();p++) html+=`<p lang="${doc.lang}">`+tokens.filter(x=>x.para===p).map(tokHTML).join(" ")+`</p>`;
   }
   tx.innerHTML=html;
   $$("#tx .w[data-id]").forEach(b=>b.onclick=()=>openWord(b.dataset.id));
@@ -967,15 +999,28 @@ function openTrEdit(tid){
 }
 
 /* ---------- Finish ---------- */
-function plain(){ return [...Array(nParas()).keys()].map(p=>tokens.filter(x=>x.para===p).map(finalText).join(" ")).join("\n\n"); }
-function plainTr(){ return trTokens().map(par=>par.map(x=>x.id?x.pre+trFor(x.id)+(state[x.id].done?"":"[?]")+x.suf:trWord(x)).join(" ")).join("\n\n"); }
+const linesText=ls=>tokens.filter(x=>ls.includes(x.line)).map(finalText).join(" ");
+const unitText=(units,u)=>u==null||!units[u]?"":units[u].map(x=>x.id?x.pre+trFor(x.id)+(state[x.id].done?"":"[?]")+x.suf:trWord(x)).join(" ");
+function plain(){
+  if(doc.blocks) return layoutText(b=>linesText(b.lines),c=>c.line==null?"":linesText([c.line]));
+  return [...Array(nParas()).keys()].map(p=>tokens.filter(x=>x.para===p).map(finalText).join(" ")).join("\n\n"); }
+function plainTr(){
+  const units=trTokens();
+  if(doc.blocks) return layoutText(b=>unitText(units,b.u),c=>unitText(units,c.u));
+  return units.map((_,i)=>unitText(units,i)).join("\n\n"); }
+/* the finished transcription, laid out like the page */
+function finHTML(which){
+  if(!doc.blocks) return `<p lang="${which==="t"?doc.lang:userLang}">${esc(which==="t"?plain():plainTr())}</p>`;
+  if(which==="t") return layoutHTML(b=>esc(linesText(b.lines)),c=>c.line==null?"":esc(linesText([c.line])),doc.lang);
+  const units=trTokens(); return layoutHTML(b=>esc(unitText(units,b.u)),c=>esc(unitText(units,c.u)),userLang);
+}
 function finish(){
   const tt=needsTr(doc);
   $("#fin-title").textContent=doc.title;
   // original-language transcription first; the English translation below it
   $("#fin").innerHTML=`
-    <div class="card"><div class="hd"><b>${LANGS[doc.lang].name} transcription</b><button data-copy="t">Copy</button></div><p lang="${doc.lang}">${esc(plain())}</p></div>
-    ${tt?`<div class="card"><div class="hd"><b>${LANGS[userLang].name} translation</b><button data-copy="tr">Copy</button></div><p lang="${userLang}">${esc(plainTr())}</p></div>`:""}`;
+    <div class="card"><div class="hd"><b>${LANGS[doc.lang].name} transcription</b><button data-copy="t">Copy</button></div><div class="fintext">${finHTML("t")}</div></div>
+    ${tt?`<div class="card"><div class="hd"><b>${LANGS[userLang].name} translation</b><button data-copy="tr">Copy</button></div><div class="fintext">${finHTML("tr")}</div></div>`:""}`;
   $$("[data-copy]").forEach(b=>b.onclick=async()=>{
     try{ await navigator.clipboard.writeText(b.dataset.copy==="t"?plain():plainTr()); toast("Copied"); }catch(e){ toast("Couldn't copy. Select the text instead."); }
   });
@@ -1122,7 +1167,7 @@ async function readPhoto(img,rot){
     if(stop==="refusal") throw {kind:"refused"};
     let out; try{ out=JSON.parse(text); }catch(e){ throw {kind:"parse"}; }
     step(2);
-    if(!out.readable || !out.lines.length){ showProcError("Claude couldn't find any readable text in this photo.",out.quality_note,true); return; }
+    if(!out.readable || !((out.blocks&&out.blocks.length)||(out.lines&&out.lines.length))){ showProcError("Claude couldn't find any readable text in this photo.",out.quality_note,true); return; }
     const d=buildDoc(out,ph);
     const key="photo-"+Date.now();
     DOCS[key]=d; saveRecent(key,d);
@@ -1275,6 +1320,21 @@ function makeSnapper(gray,w,h){
 /* ---------- Turning Claude's answer into the app's document format ---------- */
 function buildDoc(out,ph){
   const pct=(v,max)=>Math.max(0,Math.min(100,v/max*100));
+  // flatten Claude's blocks into "source lines": each visual line of text, and each table cell
+  const src=[], blocks=[];
+  (out.blocks||[]).forEach(bk=>{
+    if(bk.type==="table"&&bk.rows&&bk.rows.length){
+      const ncol=Math.max(...bk.rows.map(r=>(r.cells||[]).length)); if(!ncol) return;
+      const grid=bk.rows.map(r=>[...Array(ncol)].map((_,c)=>{ const cell=(r.cells||[])[c]||{words:[],translation:""};
+        src.push({words:cell.words||[],paragraph_start:true,tr:cell.translation||""}); return src.length-1; }));
+      blocks.push({type:"table",head:Math.max(0,Math.min(bk.header_rows||0,grid.length)),grid});
+    } else if(bk.lines&&bk.lines.length){
+      const ids=bk.lines.map((ln,i)=>{ src.push({words:ln.words||[],paragraph_start:i===0}); return src.length-1; });
+      blocks.push({type:["heading","list_item"].includes(bk.type)?bk.type:"paragraph",src:ids,tr:bk.translation||""});
+    }
+  });
+  if(!out.blocks&&out.lines) out.lines.forEach(l=>src.push(l)); // older answer format
+  out={...out,lines:src};
   const clean=t=>String(t).replace(/\s+/g," ").replace(/\[/g,"(").replace(/\]/g,")").replace(/\|/g,"/").replace(/^~/,"-").replace(/¶/g,"")||"·";
   let snapper=null; try{ if(ph.gray) snapper=makeSnapper(ph.gray,ph.w,ph.h); }catch(e){ console.warn("snapping off",e); }
   const snapped=new Map();
@@ -1282,11 +1342,20 @@ function buildDoc(out,ph){
     let [x1,y1,x2,y2]=b; if(x2<x1)[x1,x2]=[x2,x1]; if(y2<y1)[y1,y2]=[y2,y1];
     return [Math.max(0,Math.min(ph.w,x1)),Math.max(0,Math.min(ph.h,y1)),Math.max(0,Math.min(ph.w,x2)),Math.max(0,Math.min(ph.h,y2))]; };
   // fit each line's word boxes to the ink in the photo (Claude's boxes are approximate)
-  if(snapper) out.lines.forEach(ln=>{
-    const ws=(ln.words||[]).filter(w=>w&&rawBox(w)); if(!ws.length) return;
-    let fitted; try{ fitted=snapper.snapLine(ws.map(rawBox)); }catch(e){ return; }
-    ws.forEach((w,i)=>snapped.set(w,[pct(fitted[i][0],ph.w),pct(fitted[i][1],ph.h),pct(fitted[i][2],ph.w),pct(fitted[i][3],ph.h)]));
-  });
+  const snapGroup=ws=>{ ws=ws.filter(w=>w&&rawBox(w)); if(!ws.length) return;
+    // split into visual lines by height, then snap each line left to right
+    const hs=ws.map(w=>{const b=rawBox(w);return b[3]-b[1];}).sort((a,b)=>a-b), mh=hs[hs.length>>1]||1;
+    const rows=[]; ws.slice().sort((a,b)=>{const A=rawBox(a),B=rawBox(b);return (A[1]+A[3])-(B[1]+B[3]);}).forEach(w=>{
+      const b=rawBox(w), cy=(b[1]+b[3])/2, r=rows.find(r=>Math.abs(r.cy-cy)<mh*0.5);
+      if(r){ r.ws.push(w); r.cy=(r.cy*(r.ws.length-1)+cy)/r.ws.length; } else rows.push({cy,ws:[w]}); });
+    rows.forEach(r=>{ const line=r.ws.sort((a,b)=>rawBox(a)[0]-rawBox(b)[0]);
+      let fitted; try{ fitted=snapper.snapLine(line.map(rawBox)); }catch(e){ return; }
+      line.forEach((w,i)=>snapped.set(w,[pct(fitted[i][0],ph.w),pct(fitted[i][1],ph.h),pct(fitted[i][2],ph.w),pct(fitted[i][3],ph.h)])); }); };
+  if(snapper){
+    const inTable=new Set();
+    blocks.filter(b=>b.type==="table").forEach(b=>b.grid.forEach(row=>{ const ws=[]; row.forEach(si=>{ inTable.add(si); ws.push(...src[si].words); }); snapGroup(ws); }));
+    src.forEach((ln,si)=>{ if(!inTable.has(si)) snapGroup(ln.words||[]); });
+  }
   const boxOf=w=>{ if(snapped.has(w)) return snapped.get(w);
     const b=(w.box||[]).map(Number); if(b.length<4||b.some(isNaN)) return null;
     let [x1,y1,x2,y2]=b; if(x2<x1)[x1,x2]=[x2,x1]; if(y2<y1)[y1,y2]=[y2,y1];
@@ -1321,9 +1390,9 @@ function buildDoc(out,ph){
     uncAt[pos[0]+":"+pos[1]]=id;
     tagToId[T(w.tag)||T(f.tag)]=id;
   });
-  const lines=[], gl={};
+  const lines=[], gl={}, lineOf={};
   out.lines.forEach((ln,li)=>{
-    const words=ln.words.filter(w=>w&&String(w.text).trim());
+    const words=(ln.words||[]).filter(w=>w&&String(w.text).trim());
     if(!words.length) return;
     const L=lines.length, parts=[], xs=[], bs=[];
     words.forEach((w,wi)=>{
@@ -1335,6 +1404,7 @@ function buildDoc(out,ph){
     if(!bs.length) return;
     const b=[Math.min(...bs.map(x=>x[0])),Math.max(...bs.map(x=>x[2])),Math.min(...bs.map(x=>x[1])),Math.max(...bs.map(x=>x[3]))];
     const x=xs.map(v=>v||[b[0],b[1]]);
+    lineOf[li]=lines.length;
     lines.push({p:(ln.paragraph_start||!lines.length)?1:undefined,b,t:parts.join(" "),x});
   });
   const q=out.photo_quality;
@@ -1344,10 +1414,26 @@ function buildDoc(out,ph){
     partial:["Part of the page is cut off or hidden","Part of the page is missing, so this may be incomplete"]};
   const d={ai:true,langName:LANGS[lang].name,title:out.title||"Your document",lang,img:ph.url,iw:ph.w,ih:ph.h,
     meta:out.description||LANGS[lang].name,tag:"Your photo",readStep:"Reading the handwriting",lines,unc,gloss:gl};
-  if(!isEn && out.translation && out.translation.length){
-    // turn {U1} tags into the app's word ids; a word whose tag is missing from the translation just isn't linked there
-    const used=new Set();
-    d.tpl={en:out.translation.map(p=>String(p).replace(/\n/g," ").replace(/\{\s*(U\d+)\s*\}/gi,(m,t)=>{ const id=tagToId[t.toUpperCase()]; if(!id||used.has(id)) return ""; used.add(id); return `{${id}}`; })).join("\n")};
+  // turn {U1} tags into the app's word ids; a word whose tag is missing from the translation just isn't linked there
+  const used=new Set();
+  const fixTags=t=>String(t||"").replace(/\s+/g," ").trim().replace(/\{\s*(U\d+)\s*\}/gi,(m,tg)=>{ const id=tagToId[tg.toUpperCase()]; if(!id||used.has(id)) return ""; used.add(id); return `{${id}}`; });
+  // a cell with no translation: use its own words (flagged words still link to their options)
+  const fromWords=si=>{ const L=lineOf[si]; if(L==null) return ""; return lines[L].t.split(" ").map(w=>{ const m=w.match(/^\[(\w+)\]$/); if(m&&!used.has(m[1])){ used.add(m[1]); return `{${m[1]}}`; } return m?state0(m[1]):w; }).join(" "); };
+  const state0=id=>unc[id]?unc[id].alts[0].t:"";
+  if(out.blocks){
+    const units=[], unitLines=[];
+    const unit=(text,ls)=>{ units.push(text); unitLines.push(ls.filter(x=>x!=null)); return units.length-1; };
+    d.blocks=blocks.map(b=>{
+      if(b.type==="table") return {type:"table",head:b.head,grid:b.grid.map(row=>row.map(si=>{
+        const line=lineOf[si]??null; let u=null;
+        if(!isEn){ const t=fixTags(src[si].tr)||fromWords(si); u=unit(t,[line]); }
+        return {line,u}; }))};
+      const ls=b.src.map(si=>lineOf[si]).filter(x=>x!=null); if(!ls.length) return null;
+      return {type:b.type,lines:ls,u:isEn?null:unit(fixTags(b.tr)||b.src.map(fromWords).join(" "),ls)};
+    }).filter(Boolean);
+    if(!isEn){ d.tpl={en:units.join("\n")}; d.unitLines=unitLines; }
+  } else if(!isEn && out.translation && out.translation.length){
+    d.tpl={en:out.translation.map(fixTags).join("\n")};
   }
   else if(!isEn) d.lang="en"; // no translation came back: show it as-is rather than break
   if(q&&q!=="good"&&poorText[q]) d.poor={step:poorText[q][0],title:poorText[q][1],
