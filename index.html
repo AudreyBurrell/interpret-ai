@@ -689,7 +689,7 @@ function loadDoc(d){
 let curKey=null;
 function start(k){
   curKey=k; loadDoc(DOCS[k]);
-  if(doc.ai){ restoreProgress(k); openReview(); finish(); return; } // a past photo: show its transcriptions, no need to pay again
+  if(doc.ai){ restoreProgress(k); openReview(); finish("home"); return; } // a past photo: show its transcriptions, no need to pay again
   $("#scanimg").src=doc.img;
   $("#proc-title").textContent="Reading your document…";
   const steps=["Finding lines of text"];
@@ -1025,7 +1025,8 @@ function finHTML(which){
   if(which==="t") return layoutHTML(b=>esc(linesText(b.lines)),c=>c.line==null?"":esc(linesText([c.line])),doc.lang);
   const units=trTokens(); return layoutHTML(b=>esc(unitText(units,b.u)),c=>esc(unitText(units,c.u)),userLang);
 }
-function finish(){
+/* backTo: where the back arrow goes. "home" when opened from Previous documents, otherwise the review screen */
+function finish(backTo){
   const tt=needsTr(doc);
   $("#fin-title").textContent=doc.title;
   $("#fdocimg").src=doc.img; $("#fdocimg").alt=`Photo of ${doc.title}`;
@@ -1037,7 +1038,9 @@ function finish(){
   $$("[data-copy]").forEach(b=>b.onclick=async()=>{
     try{ await navigator.clipboard.writeText(b.dataset.copy==="t"?plain():plainTr()); toast("Copied"); }catch(e){ toast("Couldn't copy. Select the text instead."); }
   });
-  $("#again").onclick=()=>show("s-review"); $("#fin-back").onclick=()=>show("s-review");
+  $("#again").onclick=()=>show("s-review");
+  $("#fin-back").onclick=()=>show(backTo==="home"?"s-home":"s-review");
+  $("#fin-back").setAttribute("aria-label",backTo==="home"?"Back to home":"Back to review");
   $("#newdoc").onclick=()=>show("s-home");
   $("#s-fin .scroll").scrollTop=0;
   show("s-fin");
