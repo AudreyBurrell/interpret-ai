@@ -194,7 +194,9 @@ table.dtab{border-collapse:collapse;font-size:15px;line-height:1.55}
 .zoom img{position:absolute;max-width:none}
 .zoom .zb{position:absolute;border-radius:5px;box-shadow:0 0 0 2.5px var(--focus);background:rgba(58,143,216,.1)}
 .zoomv{position:relative;margin-bottom:6px}
-.zdoc{height:130px;border-radius:12px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)}
+.zdoc{scrollbar-width:none}
+.zdoc::-webkit-scrollbar{display:none}
+.zdoc{height:190px;border-radius:12px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)}
 .zbox{position:absolute;border-radius:5px;box-shadow:0 0 0 2.5px var(--focus);background:rgba(58,143,216,.1);pointer-events:none}
 .zctl{position:absolute;right:6px;bottom:6px;display:flex;gap:4px}
 .zctl .zb{width:32px;height:30px;border:0;border-radius:8px;background:rgba(255,255,255,.85);font-weight:700;font-size:17px;line-height:1;box-shadow:0 1px 3px rgba(0,0,0,.15)}
@@ -938,12 +940,12 @@ function layoutZoom(){
   if(!img.complete||!img.naturalWidth) return;
   z.dataset.ready=1;
   const [x0,y0,x1,y1]=z.dataset.box.split(",").map(Number), region=!!z.dataset.region;
-  const bw=x1-x0, regW=region?Math.min(100,bw+6):Math.max(bw*2.6,22);
+  const bw=x1-x0, regW=region?Math.min(100,bw+6):Math.max(bw*3.4,30); // show more of the page around the word
   const v=makeViewer(d,w,z.querySelector(".zplus"),z.querySelector(".zminus"),null,null,{max:16});
   const start=Math.min(16,Math.max(1,100/regW));
   v.set(start);
   const W=w.offsetWidth, H=w.offsetHeight;
-  const ch=Math.min(region?200:150,Math.max(100,(y1-y0)/100*H*2.8));
+  const ch=Math.min(region?260:230,Math.max(180,(y1-y0)/100*H*4));
   d.style.height=ch+"px";
   d.scrollLeft=(x0+x1)/2/100*W-d.clientWidth/2; d.scrollTop=(y0+y1)/2/100*H-d.clientHeight/2;
 }
